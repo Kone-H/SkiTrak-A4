@@ -1,0 +1,1 @@
+ConsumerConfig{broker=172.31.35.109:5672, user=skitrak, threads=4 [2..10], prefetch=200, ackBatch=50/100ms, topN=10, broadcastInterval=100ms, dedupeWindow=50000, maxRetries=3, healthPort=8081, dbBatch=500/500ms, dbWriters=4, dbQueueCapacity=100000, aggregators=10 lanes/10000 queue, dbCircuit=5 failures/5000ms open}

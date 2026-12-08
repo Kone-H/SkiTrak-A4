@@ -1,0 +1,43 @@
+{
+  "uptimeSeconds": 1436,
+  "connected": true,
+  "activeResortConsumers": 10,
+  "consumerThreads": 2,
+  "swipesProcessed": 1250000,
+  "duplicatesSkipped": 0,
+  "deliveries": 1250000,
+  "retries": 0,
+  "deadLettered": 0,
+  "broadcastsPublished": 1718,
+  "reconnects": 0,
+  "avgLagMs": 0.0,
+  "maxLagMs": 0,
+  "totalQueueDepth": 0,
+  "queueDepths": {
+    "resort.7": 0,
+    "resort.8": 0,
+    "resort.5": 0,
+    "resort.6": 0,
+    "resort.9": 0,
+    "resort.3": 0,
+    "resort.4": 0,
+    "resort.1": 0,
+    "resort.10": 0,
+    "resort.2": 0
+  },
+  "distinctSkierDays": 713902,
+  "swipesByServer": {
+    "ingest-1": 312500,
+    "ingest-2": 312499,
+    "ingest-3": 312502,
+    "ingest-4": 312499
+  },
+  "aggregatorThreads": 10,
+  "aggregatorPending": 0,
+  "dbRowsWritten": 1250000,
+  "dbBatchesWritten": 9742,
+  "dbPending": 0,
+  "dbRowsFailed": 0,
+  "dbRowsDeadLettered": 0,
+  "dbCircuit": "CLOSED"
+}

@@ -1,0 +1,10 @@
+#!/bin/sh
+# [Each ingest EC2] Copy to /opt/tomcat9/bin/setenv.sh (catalina.sh sources it on every start),
+# fill in the values, then restart Tomcat. One file per instance: SERVER_ID must differ.
+export RABBITMQ_HOST=172.31.35.109        # private IP: same VPC, no public-internet hop
+export RABBITMQ_USER=skitrak
+export RABBITMQ_PASS=kone
+export SERVER_ID=ingest-1                     # ingest-1 .. ingest-4; appears in every event + backplane queue name
+export CHANNEL_POOL_SIZE=32                   # Part 4 tuning knob
+# t3.micro has 1 GB RAM: leave room for the OS
+export CATALINA_OPTS="-Xms256m -Xmx512m"

@@ -1,0 +1,7 @@
+# [Consumer EC2] /etc/systemd/system/skitrak-consumer-health.service
+[Unit]
+Description=SkiTrak consumer health check
+
+[Service]
+Type=oneshot
+ExecStart=/opt/skitrak/healthcheck.sh

@@ -1,0 +1,12 @@
+==== stress-1000000 ====
+client: sent 1000000, ok 1000000, failed 0, throughput 1048.8 swipes/s, wall 953499 ms
+POST latency (ms): mean 114.7, median 99, p95 235, p99 335, min 21, max 1576
+DB rows in lift_rides: 1000000
+DB write throughput: avg 1045.4 rows/s, peak 5-s window 1611.2 rows/s, median window 1080.2 rows/s
+queue depth (ready): peak 0, avg -0.0
+write-behind backlog: peak 18, avg 0.3
+aggregator backlog: peak 9, avg 0.2
+ingest->aggregate lag max (ms): peak 201, avg 47.5
+ingest->aggregate lag avg (ms): 5.2
+circuit states seen: ['CLOSED']; DLQ rows 0, failed rows 0
+consumer JVM: cpu avg 13.7% peak 67.5%; RSS start 93 MB, end 359 MB, peak 361 MB

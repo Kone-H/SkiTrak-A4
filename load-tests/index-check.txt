@@ -1,0 +1,43 @@
+######## BEFORE (existing indexes only)
+rows in lift_rides: 1000000
+== Q2 resort leaderboard (resort 1, day 1, top 10)
+         ->  HashAggregate (actual time=1414.475..1438.455 rows=63101 loops=1)
+               ->  Seq Scan on lift_rides (actual time=0.018..1348.782 rows=100029 loops=1)
+ Execution Time: 1447.764 ms
+== Q4 old SQL: COUNT(DISTINCT), window = last 24 h (whole table)
+ Aggregate (actual time=1086.301..1086.301 rows=1 loops=1)
+   ->  Index Scan using idx_rides_skier on lift_rides (actual time=0.015..1010.794 rows=1000000 loops=1)
+ Execution Time: 1086.335 ms
+== Q4 new SQL: COUNT over DISTINCT subquery, window = last 24 h (whole table)
+ Aggregate (actual time=542.244..543.080 rows=1 loops=1)
+   ->  HashAggregate (actual time=516.308..536.560 rows=99995 loops=1)
+         ->  Seq Scan on lift_rides (actual time=0.011..167.737 rows=1000000 loops=1)
+ Execution Time: 547.595 ms
+
+######## CREATE INDEX + VACUUM ANALYZE
+psql:<stdin>:14: NOTICE:  relation "lift_rides" already exists, skipping
+psql:<stdin>:17: NOTICE:  relation "idx_rides_skier" already exists, skipping
+done in 5 s
+         indexname          | size  
+----------------------------+-------
+ idx_rides_event_ts         | 30 MB
+ idx_rides_resort_day_skier | 30 MB
+ idx_rides_skier            | 10 MB
+ lift_rides_pkey            | 38 MB
+(4 rows)
+
+
+######## AFTER
+== Q2 resort leaderboard (resort 1, day 1, top 10)
+         ->  GroupAggregate (actual time=1.484..77.170 rows=63101 loops=1)
+               ->  Index Only Scan using idx_rides_resort_day_skier on lift_rides (actual time=1.474..50.872 rows=100029 loops=1)
+ Execution Time: 92.809 ms
+== Q4 old SQL: COUNT(DISTINCT), window = last 24 h (whole table)
+ Aggregate (actual time=1153.008..1153.009 rows=1 loops=1)
+   ->  Index Scan using idx_rides_skier on lift_rides (actual time=0.040..1074.737 rows=1000000 loops=1)
+ Execution Time: 1153.058 ms
+== Q4 new SQL: COUNT over DISTINCT subquery, window = last 24 h (whole table)
+ Aggregate (actual time=556.166..556.167 rows=1 loops=1)
+   ->  HashAggregate (actual time=530.096..550.662 rows=99995 loops=1)
+         ->  Seq Scan on lift_rides (actual time=0.021..169.798 rows=1000000 loops=1)
+ Execution Time: 561.172 ms

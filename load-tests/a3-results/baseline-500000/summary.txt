@@ -1,0 +1,12 @@
+==== baseline-500000 ====
+client: sent 500000, ok 500000, failed 0, throughput 957.8 swipes/s, wall 522048 ms
+POST latency (ms): mean 121.7, median 107, p95 244, p99 324, min 20, max 1266
+DB rows in lift_rides: 500000
+DB write throughput: avg 955.9 rows/s, peak 5-s window 1574.6 rows/s, median window 979.1 rows/s
+queue depth (ready): peak 0, avg -0.0
+write-behind backlog: peak 15, avg 0.3
+aggregator backlog: peak 10, avg 0.2
+ingest->aggregate lag max (ms): peak 368, avg 56.6
+ingest->aggregate lag avg (ms): 5.2
+circuit states seen: ['CLOSED']; DLQ rows 0, failed rows 0
+consumer JVM: cpu avg 15.6% peak 92.3%; RSS start 94 MB, end 357 MB, peak 357 MB

@@ -1,0 +1,10 @@
+# [Consumer EC2] /etc/systemd/system/skitrak-consumer-health.timer
+[Unit]
+Description=Run the SkiTrak consumer health check every 30 s
+
+[Timer]
+OnBootSec=60
+OnUnitActiveSec=30
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="http://xmlns.jcp.org/xml/ns/javaee"
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://xmlns.jcp.org/xml/ns/javaee
+         http://xmlns.jcp.org/xml/ns/javaee/web-app_4_0.xsd"
+  version="4.0">
+
+  <display-name>Ski Resort API v2</display-name>
+
+  <!-- A2: runs once at deploy time, before any request.
+       Creates the RabbitMQ connection, channel pool and publisher. -->
+  <listener>
+    <listener-class>AppLifecycle</listener-class>
+  </listener>
+
+  <servlet>
+    <servlet-name>SkierServlet</servlet-name>
+    <servlet-class>SkierServlet</servlet-class>
+    <load-on-startup>1</load-on-startup>
+  </servlet>
+
+  <servlet-mapping>
+    <servlet-name>SkierServlet</servlet-name>
+    <url-pattern>/skiers/*</url-pattern>
+  </servlet-mapping>
+
+  <servlet>
+    <servlet-name>HealthServlet</servlet-name>
+    <servlet-class>HealthServlet</servlet-class>
+  </servlet>
+
+  <servlet-mapping>
+    <servlet-name>HealthServlet</servlet-name>
+    <url-pattern>/health</url-pattern>
+  </servlet-mapping>
+
+  <!-- A3: Metrics API - the 4 core + 4 analytics queries in one JSON. -->
+  <servlet>
+    <servlet-name>MetricsServlet</servlet-name>
+    <servlet-class>MetricsServlet</servlet-class>
+  </servlet>
+
+  <servlet-mapping>
+    <servlet-name>MetricsServlet</servlet-name>
+    <url-pattern>/metrics</url-pattern>
+  </servlet-mapping>
+
+</web-app>

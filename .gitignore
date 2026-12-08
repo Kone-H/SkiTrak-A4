@@ -1,0 +1,19 @@
+# macOS / editors
+.DS_Store
+~$*
+.idea/
+*.iml
+.vscode/
+
+# build output
+target/
+cp.txt
+__pycache__/
+*.bak
+
+# secrets: never commit keys or filled-in env files
+*.pem
+*.env
+!*.env.template
+setenv.sh
+.env*

@@ -1,0 +1,21 @@
+# [Consumer EC2] /etc/systemd/system/skitrak-consumer.service
+# Auto-restart on failure: systemd restarts the JVM whenever it exits abnormally (crash, OOM
+# kill, uncaught error), after 5 s, forever. SIGTERM on stop runs the app's graceful shutdown
+# (cancel consumers, finish in-flight work, flush acks and the last leaderboard).
+[Unit]
+Description=SkiTrak consumer (CS6650 A2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ec2-user
+EnvironmentFile=/etc/skitrak/consumer.env
+ExecStart=/usr/bin/java -Xms256m -Xmx640m -jar /opt/skitrak/skitrak-consumer.jar
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

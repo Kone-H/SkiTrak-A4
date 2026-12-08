@@ -1,0 +1,21 @@
+==== endurance-1250000 ====
+client: sent 1250000, ok 1250000, failed 0, throughput 924.7 swipes/s, wall 1351760 ms
+POST latency (ms): mean 103.9, median 92, p95 202, p99 291, min 22, max 1513
+DB rows in lift_rides: 1250000
+DB write throughput: avg 923.4 rows/s, peak 5-s window 1695.6 rows/s, median window 974.5 rows/s
+queue depth (ready): peak 382, avg 5.7
+write-behind backlog: peak 1257, avg 16.2
+aggregator backlog: peak 55, avg 0.8
+ingest->aggregate lag max (ms): peak 3911, avg 171.8
+ingest->aggregate lag avg (ms): 20.5
+circuit states seen: ['CLOSED']; DLQ rows 0, failed rows 0
+consumer JVM: cpu avg 13.2% peak 77.5%; RSS start 103 MB, end 491 MB, peak 491 MB
+
+drift check, one row per 5 minutes:
+  minutes  dbRows/s maxQueue  maxWB maxLagMs jvmCPU% jvmRSS_MB dbConns lockMs    hit dbSizeMB
+   0-5        774.7        0     49      165    17.1       316      45      0  1.000       59
+   5-10       919.2        0     12      364    12.4       356      44      0  1.000      117
+  10-15       997.8        0     56      202    12.1       359      44      0  1.000      181
+  15-20       976.6      382   1257     3441    12.0       490      44      0  1.000      237
+  20-24       632.5      337   1151     3911    11.7       491      45      0  0.997      272
+  (jvmRSS_MB / dbSizeMB = value at the end of each window; dbConns = peak connections on the DB)
