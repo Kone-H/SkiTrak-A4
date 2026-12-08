@@ -1,0 +1,308 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="2450" viewBox="0 0 1900 2450" font-family="-apple-system, 'PingFang SC', 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="mBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="mOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="mGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="mTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker>
+    <marker id="mGray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="mPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+    <style>
+      .t  { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .t2 { font-size: 19px; font-weight: 700; fill: #0f172a; }
+      .s  { font-size: 15px; fill: #475569; }
+      .b  { font-size: 16px; fill: #0f172a; }
+      .bb { font-weight: 700; }
+      .small { font-size: 14px; fill: #475569; }
+      .lblue { font-size: 16px; font-weight: 700; fill: #2563eb; }
+      .lorange { font-size: 16px; font-weight: 700; fill: #ea580c; }
+      .lgreen { font-size: 16px; font-weight: 700; fill: #15803d; }
+      .lteal { font-size: 16px; font-weight: 700; fill: #0e7490; }
+      .lgray { font-size: 15px; font-weight: 700; fill: #475569; }
+      .lpurple { font-size: 14px; font-weight: 700; fill: #7c3aed; }
+      .num { font-size: 15px; font-weight: 700; fill: #fff; text-anchor: middle; }
+      .new { font-size: 11px; font-weight: 800; fill: #fff; text-anchor: middle; letter-spacing: 0.5px; }
+    </style>
+  </defs>
+
+  <rect width="1900" height="2450" fill="#ffffff"/>
+
+  <!-- ============ Legend ============ -->
+  <rect x="20" y="20" width="350" height="250" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="42" y="52" class="t2">图例</text>
+  <line x1="45" y1="80" x2="115" y2="80" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/><text x="128" y="86" class="b">写路径（刷卡 → broker）</text>
+  <line x1="45" y1="110" x2="115" y2="110" stroke="#ea580c" stroke-width="3" marker-end="url(#mOrange)"/><text x="128" y="116" class="b">读路径（实时排行榜）</text>
+  <line x1="45" y1="140" x2="115" y2="140" stroke="#16a34a" stroke-width="3" marker-end="url(#mGreen)"/><text x="128" y="146" class="b">DB 写路径（A3）</text>
+  <line x1="45" y1="170" x2="115" y2="170" stroke="#0891b2" stroke-width="3" marker-end="url(#mTeal)"/><text x="128" y="176" class="b">DB 读路径（stats / metrics）</text>
+  <line x1="45" y1="200" x2="115" y2="200" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#mGray)"/><text x="128" y="206" class="b">失败 / 毒消息</text>
+  <line x1="45" y1="230" x2="115" y2="230" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="2 5" marker-end="url(#mPurple)"/><text x="128" y="236" class="b">监控（轮询）</text>
+  <rect x="45" y="246" width="40" height="17" rx="8" fill="#db2777"/><text x="65" y="259" class="new">新增</text><text x="96" y="260" class="small">Assignment 3 新增</text>
+
+  <!-- ============ Load client ============ -->
+  <rect x="390" y="20" width="1110" height="185" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+  <text x="415" y="55" class="t">压测客户端 · client-v3 LoadClientMsg（在我的 Mac 上运行）</text>
+  <text x="415" y="82" class="s">baseUrl = http://&lt;ALB DNS&gt;/ski-servlet · WebSocket ws://&lt;ALB DNS&gt;/ski-servlet/leaderboard/{1..10}</text>
+  <rect x="415" y="100" width="330" height="88" rx="6" fill="#fff" stroke="#cbd5e1"/>
+  <text x="432" y="128" class="b">SwipeGenerator → BlockingQueue</text>
+  <text x="432" y="152" class="b">→ SwipeSender 线程</text>
+  <text x="432" y="176" class="small">预热 32 / 主阶段 128 线程 · 最多重试 5 次</text>
+  <rect x="760" y="100" width="330" height="88" rx="6" fill="#fff" stroke="#cbd5e1"/>
+  <text x="777" y="128" class="b">10 LeaderboardSubscribers</text>
+  <text x="777" y="152" class="b">（每个度假村一条 WS）</text>
+  <text x="777" y="176" class="small">推送延迟 · 更新次数 · 重连 → CSV</text>
+  <rect x="1105" y="100" width="375" height="88" rx="6" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+  <rect x="1425" y="108" width="40" height="17" rx="8" fill="#db2777"/><text x="1445" y="121" class="new">新增</text>
+  <text x="1122" y="128" class="b bb">MetricsFetcher</text>
+  <text x="1122" y="152" class="b">压测结束后轮询 GET /metrics，</text>
+  <text x="1122" y="176" class="small">直到 DB 行数 = 发送数，再打印 8 个结果</text>
+
+  <!-- ============ Monitoring ============ -->
+  <rect x="1520" y="20" width="365" height="245" rx="10" fill="#faf5ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="1538" y="50" class="t2">监控（Mac）</text>
+  <text x="1538" y="78" class="b bb">queue_monitor.py <tspan font-weight="400" class="small">· 每 5 s · 管理 API :15672</tspan></text>
+  <text x="1538" y="104" class="b bb">consumer_monitor.py <tspan font-weight="400" class="small">· :8081 /metrics</tspan></text>
+  <rect x="1538" y="118" width="330" height="135" rx="6" fill="#fff" stroke="#7c3aed" stroke-width="1.2"/>
+  <rect x="1815" y="125" width="40" height="17" rx="8" fill="#db2777"/><text x="1835" y="138" class="new">新增</text>
+  <text x="1552" y="142" class="b bb">db_monitor.sh <tspan font-weight="400" class="small">· 每 5 s</tspan></text>
+  <text x="1552" y="166" class="small">SSH ControlMaster → consumer EC2 → psql</text>
+  <text x="1552" y="188" class="small">密码：read -s 只问一次，走 stdin</text>
+  <text x="1552" y="210" class="small">TPS · 每秒插入 · 缓存命中 · 锁 · WAL</text>
+  <text x="1552" y="232" class="small">库大小 · 按客户端统计连接 → CSV</text>
+  <text x="1552" y="249" class="small" font-size="12">（DB 的 CPU / 内存看 RDS CloudWatch）</text>
+
+  <!-- client <-> ALB arrows -->
+  <line x1="580" y1="188" x2="580" y2="282" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/>
+  <circle cx="580" cy="236" r="14" fill="#2563eb"/><text x="580" y="241" class="num">1</text>
+  <text x="602" y="242" class="lblue">POST /skiers/{r}/seasons/{s}/days/{d}/skiers/{id}</text>
+  <line x1="1040" y1="282" x2="1040" y2="191" stroke="#ea580c" stroke-width="3" marker-end="url(#mOrange)"/>
+  <circle cx="1040" cy="236" r="14" fill="#ea580c"/><text x="1040" y="241" class="num">8</text>
+    <text x="1062" y="242" class="lorange">WS 推送</text>
+  <line x1="1290" y1="188" x2="1290" y2="282" stroke="#0891b2" stroke-width="3" marker-end="url(#mTeal)"/>
+  <circle cx="1290" cy="236" r="15" fill="#0891b2"/><text x="1290" y="241" class="num">R1</text>
+  <text x="1312" y="232" class="lteal">GET /skiers/{id}/stats</text>
+  <text x="1312" y="252" class="lteal">GET /metrics（8 个查询）</text>
+
+  <!-- ============ ALB ============ -->
+  <rect x="130" y="285" width="1630" height="110" rx="10" fill="#eef2ff" stroke="#334155" stroke-width="2"/>
+  <text x="155" y="320" class="t">AWS 应用负载均衡器 ALB · 监听 HTTP:80 → 目标组 skitrak-ingest（HTTP:8080，4 台实例）</text>
+  <text x="155" y="350" class="s">轮询 · 粘性会话 lb_cookie（AWSALB，1 天）· 健康检查 GET /ski-servlet/health 30 s / 5 s · 健康 2 次 / 不健康 3 次</text>
+  <text x="155" y="374" class="s">空闲超时 300 s（保持空闲 WebSocket）· 至少 2 个不同可用区子网 · 安全组 skitrak-alb → skitrak-ingest :8080</text>
+
+  <!-- ALB <-> servers -->
+  <g stroke-width="3">
+    <line x1="340" y1="395" x2="340" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="700" y1="458" x2="700" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1030" y1="395" x2="1030" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="1140" y1="458" x2="1140" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1300" y1="395" x2="1300" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="1410" y1="458" x2="1410" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1570" y1="395" x2="1570" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="1680" y1="458" x2="1680" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+  </g>
+
+  <!-- ============ server-v3 ingest-1 ============ -->
+  <rect x="130" y="460" width="790" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+  <text x="155" y="495" class="t">server-v3 · ingest-1</text>
+  <text x="155" y="520" class="s">Tomcat 9 · ski-servlet.war · setenv.sh: RABBITMQ_HOST + DB_URL / DB_USER / DB_PASSWORD</text>
+  <text x="160" y="556" class="b">• <tspan class="bb">AppLifecycle</tspan>（ServletContextListener）· RabbitMQ 连接 <tspan class="bb">+ HikariCP 连接池</tspan></text>
+  <rect x="845" y="542" width="40" height="17" rx="8" fill="#db2777"/><text x="865" y="555" class="new">新增</text>
+  <text x="176" y="578" class="small">maximumPoolSize 10 · connectionTimeout 2 s → 503 · initializationFailTimeout −1（DB 宕机也能部署）</text>
+  <text x="160" y="610" class="b">• <tspan class="bb">SkierServlet</tspan> POST /skiers/* · validate (400) → <tspan class="bb">SwipePublisher</tspan> → 201 / 503</text>
+  <text x="176" y="632" class="small">ChannelPool · 32 个 confirm 通道 · 持久化发布 + waitForConfirms · 退避重连</text>
+  <rect x="164" y="645" width="740" height="140" rx="6" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+  <rect x="850" y="652" width="40" height="17" rx="8" fill="#db2777"/><text x="870" y="665" class="new">新增</text>
+  <text x="178" y="670" class="b">• <tspan class="bb">SkierServlet</tspan> GET /skiers/{id}/stats → 按度假村 / 天统计：</text>
+  <text x="194" y="692" class="small">总落差、滑行次数、最常坐的缆车（mode()）· 无记录 404 · SQLException 时 503</text>
+  <text x="178" y="718" class="b">• <tspan class="bb">MetricsServlet</tspan> GET /metrics → 执行全部 8 个查询，每个带 latencyMs</text>
+  <text x="194" y="740" class="small">参数 skierId / resortId / dayId / topN（≤ 1000）/ startTime / endTime · 8 个全失败才 503</text>
+  <text x="178" y="768" class="b">• <tspan class="bb">dao/SkiTrakDao</tspan> · 所有 SQL 集中在这里 · PreparedStatement · try-with-resources</text>
+  <text x="160" y="815" class="b">• <tspan class="bb">BackplaneSubscriber</tspan> · 在 leaderboard.fanout 上有自己的队列</text>
+  <text x="160" y="845" class="b">• <tspan class="bb">LeaderboardEndpoint</tspan> WS /leaderboard/{resortID} → <tspan class="bb">LeaderboardHub</tspan></text>
+  <text x="176" y="867" class="small">本机会话注册表 → 每个会话一个 SessionSender（异步，只发最新）</text>
+  <text x="160" y="899" class="b">• <tspan class="bb">HealthServlet</tspan> GET /health · 连上 broker 返回 200，否则 503</text>
+
+  <!-- other ingest servers -->
+  <g>
+    <rect x="975" y="460" width="230" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+    <text x="997" y="495" class="t">ingest-2</text>
+    <rect x="1245" y="460" width="230" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+    <text x="1267" y="495" class="t">ingest-3</text>
+    <rect x="1515" y="460" width="245" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+    <text x="1537" y="495" class="t">ingest-4</text>
+  </g>
+  <g class="b">
+    <text x="997" y="540">同一个 server-v3 WAR</text><text x="997" y="566">由 ingest-1 的</text><text x="997" y="592">AMI 启动</text>
+    <text x="997" y="640">独立 ChannelPool</text><text x="997" y="666">+ backplane 队列</text>
+    <text x="997" y="714" class="bb" fill="#0e7490">独立 Hikari 连接池</text><text x="997" y="740" fill="#0e7490">（10 个连接）</text>
+    <text x="997" y="800">A3 每次测试</text><text x="997" y="826">4 台都在用</text>
+
+    <text x="1267" y="540">同一个 server-v3 WAR</text><text x="1267" y="566">由 ingest-1 的</text><text x="1267" y="592">AMI 启动</text>
+    <text x="1267" y="640">独立 ChannelPool</text><text x="1267" y="666">+ backplane 队列</text>
+    <text x="1267" y="714" class="bb" fill="#0e7490">独立 Hikari 连接池</text><text x="1267" y="740" fill="#0e7490">（10 个连接）</text>
+    <text x="1267" y="800">A3 每次测试</text><text x="1267" y="826">4 台都在用</text>
+
+    <text x="1537" y="540">同一个 server-v3 WAR</text><text x="1537" y="566">由 ingest-1 的</text><text x="1537" y="592">AMI 启动</text>
+    <text x="1537" y="640">独立 ChannelPool</text><text x="1537" y="666">+ backplane 队列</text>
+    <text x="1537" y="714" class="bb" fill="#0e7490">独立 Hikari 连接池</text><text x="1537" y="740" fill="#0e7490">（10 个连接）</text>
+    <text x="1537" y="800">A3 每次测试</text><text x="1537" y="826">4 台都在用</text>
+  </g>
+
+  <!-- servers -> broker bus (blue) and fanout -> servers bus (orange) -->
+  <g fill="none" stroke-width="3">
+    <polyline points="340,940 340,970 1570,970 1570,940" stroke="#2563eb"/>
+    <line x1="1030" y1="940" x2="1030" y2="970" stroke="#2563eb"/>
+    <line x1="1300" y1="940" x2="1300" y2="970" stroke="#2563eb"/>
+    <line x1="405" y1="970" x2="405" y2="1093" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <polyline points="1510,1093 1510,990 700,990 700,943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1140" y1="990" x2="1140" y2="943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1410" y1="990" x2="1410" y2="943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1680" y1="990" x2="1680" y2="943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1510" y1="990" x2="1680" y2="990" stroke="#ea580c"/>
+  </g>
+
+  <!-- ============ RabbitMQ broker ============ -->
+  <rect x="130" y="1010" width="1630" height="460" rx="10" fill="#fff7ed" stroke="#334155" stroke-width="2"/>
+  <circle cx="405" cy="1040" r="14" fill="#2563eb"/><text x="405" y="1045" class="num">2</text>
+  <text x="428" y="1046" class="lblue">发布（持久化）+ confirm</text>
+  <text x="760" y="1040" class="t">RabbitMQ broker · 独立 EC2（t3.small）</text>
+  <text x="760" y="1066" class="s">Docker rabbitmq:3.13-management · :5672 只对 ingest + consumer 安全组开放 · :15672 只对我的 IP</text>
+  <circle cx="1510" cy="1040" r="14" fill="#ea580c"/><text x="1510" y="1045" class="num">7</text>
+  <text x="1532" y="1046" class="lorange">复制给每台 server</text>
+
+  <rect x="175" y="1095" width="450" height="95" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="195" y="1128" class="t2">skitrak.exchange</text>
+  <text x="195" y="1158" class="s">topic 交换机 · 路由键 resort.{resortID}</text>
+  <line x1="625" y1="1142" x2="678" y2="1142" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/>
+  <circle cx="650" cy="1118" r="13" fill="#2563eb"/><text x="650" y="1123" class="num">3</text>
+
+  <rect x="175" y="1220" width="215" height="140" rx="6" fill="#fff" stroke="#64748b" stroke-dasharray="7 5"/>
+  <text x="190" y="1250" class="b bb">skitrak.dlx →</text>
+  <text x="190" y="1272" class="b bb">skitrak.dlq</text>
+  <text x="190" y="1298" class="small">毒消息 / 坏事件</text>
+  <text x="190" y="1318" class="small">（validate() 失败）、TTL 过期、</text>
+  <text x="190" y="1338" class="small">聚合重试 3 次仍失败</text>
+
+  <rect x="410" y="1220" width="215" height="140" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <rect x="570" y="1228" width="40" height="17" rx="8" fill="#db2777"/><text x="590" y="1241" class="new">新增</text>
+  <text x="425" y="1272" class="b bb">skitrak.db.dlq</text>
+  <text x="425" y="1298" class="small">二分之后数据库</text>
+  <text x="425" y="1318" class="small">仍然拒绝的那一行</text>
+  <text x="425" y="1338" class="small">+ x-failure-reason 头</text>
+
+  <rect x="680" y="1095" width="570" height="245" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="700" y="1127" class="t2">10 个持久化队列（每个度假村一个 FIFO）</text>
+  <g font-size="15" fill="#7c2d12" text-anchor="middle">
+    <rect x="700" y="1140" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="782" y="1165">resort.1</text>
+    <rect x="882" y="1140" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="964" y="1165">resort.2</text>
+    <rect x="1064" y="1140" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="1146" y="1165">resort.3</text>
+    <rect x="700" y="1188" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="782" y="1213">resort.4</text>
+    <rect x="882" y="1188" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="964" y="1213">…</text>
+    <rect x="1064" y="1188" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="1146" y="1213">resort.10</text>
+  </g>
+  <text x="700" y="1256" class="small">x-message-ttl 1 h · x-max-length 1,000,000 · 溢出策略 reject-publish</text>
+  <text x="700" y="1278" class="small">→ 队列满时 nack 发布 → 503 → 客户端重试</text>
+  <text x="700" y="1300" class="small">死信交换机 skitrak.dlx · single-active-consumer（保证每个度假村有序）</text>
+  <text x="700" y="1324" class="small" fill="#15803d" font-weight="700">在 PostgreSQL 提交之前，消息一直保持未 ack</text>
+
+  <rect x="1295" y="1095" width="430" height="200" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="1313" y="1127" class="t2">leaderboard.fanout（广播 backplane）</text>
+  <text x="1313" y="1155" class="small">fanout，持久化 · 每个绑定的队列都收到一份</text>
+  <text x="1313" y="1181" class="b">每台 ingest server 一个队列：</text>
+  <text x="1313" y="1204" class="small">leaderboard.ws.&lt;serverId&gt;.&lt;uuid8&gt;</text>
+  <text x="1313" y="1228" class="small">独占 · 自动删除 · 非持久化</text>
+  <text x="1313" y="1252" class="small">TTL 5 s · 最大长度 1000 · autoAck</text>
+  <text x="1313" y="1276" class="small">（都是快照，旧的丢掉也没关系）</text>
+
+  <!-- broker <-> consumer -->
+  <line x1="965" y1="1340" x2="965" y2="1578" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/>
+  <circle cx="965" cy="1500" r="14" fill="#2563eb"/><text x="965" y="1505" class="num">4</text>
+  <text x="988" y="1506" class="lblue">消费（手动 ack）</text>
+  <line x1="1180" y1="1578" x2="1180" y2="1343" stroke="#16a34a" stroke-width="3" marker-end="url(#mGreen)"/>
+  <circle cx="1180" cy="1440" r="15" fill="#16a34a"/><text x="1180" y="1445" class="num">D3</text>
+  <text x="1204" y="1436" class="lgreen">basicAck(multiple=true)</text>
+  <text x="1204" y="1456" class="lgreen">只在 DB 提交后才 ack</text>
+  <line x1="1510" y1="1578" x2="1510" y2="1298" stroke="#ea580c" stroke-width="3" marker-end="url(#mOrange)"/>
+  <circle cx="1510" cy="1520" r="14" fill="#ea580c"/><text x="1510" y="1525" class="num">6</text>
+  <text x="1532" y="1526" class="lorange">发布排行榜</text>
+  <line x1="282" y1="1578" x2="282" y2="1363" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#mGray)"/>
+  <text x="140" y="1500" class="lgray">nack(requeue</text><text x="140" y="1520" class="lgray">=false)</text>
+  <line x1="518" y1="1578" x2="518" y2="1363" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#mGreen)"/>
+  <text x="530" y="1500" class="lgreen" font-size="15">发布 + confirm</text><text x="530" y="1520" class="lgreen" font-size="15">(DbDeadLetterPublisher)</text>
+
+  <!-- ============ Consumer ============ -->
+  <rect x="130" y="1580" width="1630" height="480" rx="10" fill="#dcfce7" stroke="#334155" stroke-width="2"/>
+  <text x="155" y="1614" class="t">consumer-v3 · 独立 EC2（t3.small）· java -jar skitrak-consumer-v3.jar · systemd Restart=always + 健康检查定时器</text>
+  <g>
+    <rect x="160" y="1630" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1657" class="b"><tspan class="bb">ConsumerSupervisor</tspan> · 1 个连接 = 10 个度假村通道 + 广播通道 + 管理通道 · 关闭时先排空 DbWriter，再关连接</text>
+    <rect x="160" y="1680" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1707" class="b"><tspan class="bb">ResortConsumer ×10</tspan> · 每个队列 1 个通道 · prefetch 200 · <tspan fill="#15803d" font-weight="700">validate() → AckTracker.register(tag) → 聚合 + 入写队列 · 收到消息时不 ack</tspan></text>
+    <rect x="1676" y="1686" width="40" height="17" rx="8" fill="#db2777"/><text x="1696" y="1699" class="new">新增</text>
+    <rect x="160" y="1730" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1757" class="b"><tspan class="bb">Dispatch pool</tspan> 2–10 个线程 · <tspan class="bb">AutoScaler</tspan> 每 5 s：ready &gt; 500 → 线程 ×2 · 连续 3 次 ready &lt; 50 → ÷2</text>
+    <rect x="160" y="1780" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1807" class="b"><tspan class="bb">AggregatorPool</tspan> 10 条通道（resortID mod 10）→ <tspan class="bb">Aggregator</tspan> 按 eventId 去重 → skierVertical += vertical → 每个 resort:day 一个 <tspan class="bb">TopN</tspan>(10)</text>
+    <circle cx="1705" cy="1801" r="13" fill="#2563eb"/><text x="1705" y="1806" class="num">5</text>
+    <rect x="160" y="1830" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1857" class="b"><tspan class="bb">LeaderboardBroadcaster</tspan> · 每 100 ms，把有变化的排行榜 Top-10 各发一次 · 非持久化</text>
+
+    <rect x="160" y="1880" width="1570" height="118" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+    <rect x="1676" y="1887" width="40" height="17" rx="8" fill="#db2777"/><text x="1696" y="1900" class="new">新增</text>
+    <circle cx="190" cy="1904" r="15" fill="#16a34a"/><text x="190" y="1909" class="num">D1</text>
+    <text x="215" y="1910" class="b"><tspan class="bb">DbWriter</tspan> （write-behind）· 有界 ArrayBlockingQueue 100,000 → <tspan class="bb">4 个 db-writer 线程</tspan> · 满 500 行或 500 ms 刷一批</text>
+    <text x="215" y="1936" class="b">INSERT INTO lift_rides … <tspan class="bb">ON CONFLICT (event_id) DO NOTHING</tspan> · reWriteBatchedInserts=true · 每批一个事务</text>
+    <text x="215" y="1962" class="b"><tspan class="bb">DbCircuitBreaker</tspan>：DB 不可用（SQLState 08/28/53/57P）→ 退避重试；连续 5 次失败 → OPEN 5 s → 放一个 HALF_OPEN 探测</text>
+    <text x="215" y="1988" class="b">数据错误 → 把这批<tspan class="bb">二分拆开</tspan> → 唯一的坏行进 skitrak.db.dlq · 提交 → <tspan class="bb">AckTracker</tspan>.complete → ack</text>
+
+    <rect x="160" y="2006" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="2033" class="b"><tspan class="bb">HealthServer</tspan> :8081 · /health · /metrics（已处理数、延迟、队列深度、<tspan fill="#15803d" font-weight="700">dbRowsWritten、dbPending、熔断状态、rowsDeadLettered</tspan>）· /leaderboard</text>
+  </g>
+
+  <!-- consumer -> RDS -->
+  <line x1="900" y1="2060" x2="900" y2="2138" stroke="#16a34a" stroke-width="3.5" marker-end="url(#mGreen)"/>
+  <circle cx="900" cy="2098" r="15" fill="#16a34a"/><text x="900" y="2103" class="num">D2</text>
+  <text x="925" y="2094" class="lgreen">批量 INSERT + COMMIT（结果 → ack / 二分 / 重试）</text>
+  <text x="925" y="2114" class="lgreen">Hikari 连接池 4（每个 writer 1 个）· socketTimeout 30 s</text>
+
+  <!-- servers -> RDS read path (left margin) -->
+  <polyline points="130,700 70,700 70,2250 128,2250" fill="none" stroke="#0891b2" stroke-width="3.5" marker-end="url(#mTeal)"/>
+  <circle cx="70" cy="1180" r="15" fill="#0891b2"/><text x="70" y="1185" class="num">R2</text>
+  <text x="58" y="1700" class="lteal" transform="rotate(-90 58 1700)" text-anchor="middle">通过 HikariCP 执行 SELECT（4 台 server 各 10 个连接，2 s 超时）</text>
+
+  <!-- ============ RDS ============ -->
+  <rect x="130" y="2140" width="1630" height="250" rx="10" fill="#ecfeff" stroke="#0e7490" stroke-width="2.5"/>
+  <rect x="1700" y="2150" width="40" height="17" rx="8" fill="#db2777"/><text x="1720" y="2163" class="new">新增</text>
+  <text x="155" y="2173" class="t">Amazon RDS PostgreSQL 16 · db.t3.micro · 数据库 skitrak · 不开公网访问</text>
+  <text x="155" y="2199" class="s">安全组：:5432 只对 ingest + consumer 安全组开放 · sslmode=require · max_connections 79，实际约 44（4 台 server × 10 + 4 个 writer）· gp3 存储</text>
+  <rect x="160" y="2213" width="560" height="160" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="178" y="2241" class="t2">表 lift_rides</text>
+  <text x="178" y="2267" class="b">event_id UUID 主键（保证写入幂等）</text>
+  <text x="178" y="2291" class="small">skier_id · resort_id · day_id · lift_id · vertical · ride_time</text>
+  <text x="178" y="2313" class="small">event_ts TIMESTAMPTZ · inserted_at DEFAULT now()</text>
+  <text x="178" y="2335" class="small">写入延迟 = inserted_at − event_ts</text>
+  <text x="178" y="2360" class="small">建表脚本：database/schema.sql</text>
+  <rect x="740" y="2213" width="560" height="160" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="758" y="2241" class="t2">索引</text>
+  <text x="758" y="2268" class="b">idx_rides_skier (skier_id) <tspan class="small">→ Q1, Q3</tspan></text>
+  <text x="758" y="2296" class="b">idx_rides_resort_day_skier</text>
+  <text x="758" y="2318" class="small">(resort_id, day_id, skier_id) INCLUDE (vertical) → Q2，只扫索引</text>
+  <text x="758" y="2346" class="b">idx_rides_event_ts <tspan class="small">(event_ts) INCLUDE (skier_id) → Q4</tspan></text>
+  <rect x="1320" y="2213" width="420" height="160" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="1338" y="2241" class="t2">SkiTrakDao — 8 个查询</text>
+  <text x="1338" y="2266" class="small">Q1 滑雪者按度假村/天统计 · Q2 度假村排行榜</text>
+  <text x="1338" y="2288" class="small">Q3 滑雪者去过的度假村 · Q4 时间窗内活跃人数</text>
+  <text x="1338" y="2310" class="small">Q5 每分钟刷卡数 · Q6 头部滑雪者</text>
+  <text x="1338" y="2332" class="small">Q7 热门度假村 · Q8 参与模式</text>
+  <text x="1338" y="2358" class="small">聚合在 SQL 里完成（GROUP BY），不在 Java 里</text>
+
+  <!-- monitoring dotted lines -->
+  <g fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="2 5">
+    <polyline points="1800,265 1800,1160 1763,1160" marker-end="url(#mPurple)"/>
+    <polyline points="1800,1160 1800,2030 1763,2030" marker-end="url(#mPurple)"/>
+    <polyline points="1860,265 1860,2270 1763,2270" marker-end="url(#mPurple)"/>
+  </g>
+  <text x="1812" y="1140" class="lpurple">:15672</text>
+  <text x="1812" y="2010" class="lpurple">:8081</text>
+  <text x="1848" y="1700" class="lpurple" transform="rotate(-90 1848 1700)" text-anchor="middle">:5432 经 SSH 跳板（consumer EC2）</text>
+
+  <text x="130" y="2425" class="s">所有实例都在 us-west-2 的同一个 VPC 里，ingest 和 consumer 通过私有地址访问 broker 和 RDS。绿色、青色路径和粉色"新增"标签 = Assignment 3 在 A2 架构上加的部分。</text>
+</svg>

@@ -1,0 +1,308 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1900" height="2450" viewBox="0 0 1900 2450" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="mBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2563eb"/></marker>
+    <marker id="mOrange" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ea580c"/></marker>
+    <marker id="mGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#16a34a"/></marker>
+    <marker id="mTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0891b2"/></marker>
+    <marker id="mGray" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#64748b"/></marker>
+    <marker id="mPurple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7c3aed"/></marker>
+    <style>
+      .t  { font-size: 22px; font-weight: 700; fill: #0f172a; }
+      .t2 { font-size: 19px; font-weight: 700; fill: #0f172a; }
+      .s  { font-size: 15px; fill: #475569; }
+      .b  { font-size: 16px; fill: #0f172a; }
+      .bb { font-weight: 700; }
+      .small { font-size: 14px; fill: #475569; }
+      .lblue { font-size: 16px; font-weight: 700; fill: #2563eb; }
+      .lorange { font-size: 16px; font-weight: 700; fill: #ea580c; }
+      .lgreen { font-size: 16px; font-weight: 700; fill: #15803d; }
+      .lteal { font-size: 16px; font-weight: 700; fill: #0e7490; }
+      .lgray { font-size: 15px; font-weight: 700; fill: #475569; }
+      .lpurple { font-size: 14px; font-weight: 700; fill: #7c3aed; }
+      .num { font-size: 15px; font-weight: 700; fill: #fff; text-anchor: middle; }
+      .new { font-size: 11px; font-weight: 800; fill: #fff; text-anchor: middle; letter-spacing: 0.5px; }
+    </style>
+  </defs>
+
+  <rect width="1900" height="2450" fill="#ffffff"/>
+
+  <!-- ============ Legend ============ -->
+  <rect x="20" y="20" width="350" height="250" rx="10" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="42" y="52" class="t2">Legend</text>
+  <line x1="45" y1="80" x2="115" y2="80" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/><text x="128" y="86" class="b">Write path (swipe → broker)</text>
+  <line x1="45" y1="110" x2="115" y2="110" stroke="#ea580c" stroke-width="3" marker-end="url(#mOrange)"/><text x="128" y="116" class="b">Read path (live leaderboard)</text>
+  <line x1="45" y1="140" x2="115" y2="140" stroke="#16a34a" stroke-width="3" marker-end="url(#mGreen)"/><text x="128" y="146" class="b">DB write path (A3)</text>
+  <line x1="45" y1="170" x2="115" y2="170" stroke="#0891b2" stroke-width="3" marker-end="url(#mTeal)"/><text x="128" y="176" class="b">DB read path: stats / metrics (A3)</text>
+  <line x1="45" y1="200" x2="115" y2="200" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#mGray)"/><text x="128" y="206" class="b">Failed / poison messages</text>
+  <line x1="45" y1="230" x2="115" y2="230" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="2 5" marker-end="url(#mPurple)"/><text x="128" y="236" class="b">Monitoring (polling)</text>
+  <rect x="45" y="246" width="40" height="17" rx="8" fill="#db2777"/><text x="65" y="259" class="new">NEW</text><text x="96" y="260" class="small">added in Assignment 3</text>
+
+  <!-- ============ Load client ============ -->
+  <rect x="390" y="20" width="1110" height="185" rx="10" fill="#f1f5f9" stroke="#334155" stroke-width="2"/>
+  <text x="415" y="55" class="t">Load client · client-v3 LoadClientMsg (runs on my Mac)</text>
+  <text x="415" y="82" class="s">baseUrl = http://&lt;ALB DNS&gt;/ski-servlet · WebSocket ws://&lt;ALB DNS&gt;/ski-servlet/leaderboard/{1..10}</text>
+  <rect x="415" y="100" width="330" height="88" rx="6" fill="#fff" stroke="#cbd5e1"/>
+  <text x="432" y="128" class="b">SwipeGenerator → BlockingQueue</text>
+  <text x="432" y="152" class="b">→ SwipeSender threads</text>
+  <text x="432" y="176" class="small">32 warmup / 128 main · up to 5 tries</text>
+  <rect x="760" y="100" width="330" height="88" rx="6" fill="#fff" stroke="#cbd5e1"/>
+  <text x="777" y="128" class="b">10 LeaderboardSubscribers</text>
+  <text x="777" y="152" class="b">(one WS per resort)</text>
+  <text x="777" y="176" class="small">push latency · updates · reconnects → CSV</text>
+  <rect x="1105" y="100" width="375" height="88" rx="6" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+  <rect x="1425" y="108" width="40" height="17" rx="8" fill="#db2777"/><text x="1445" y="121" class="new">NEW</text>
+  <text x="1122" y="128" class="b bb">MetricsFetcher</text>
+  <text x="1122" y="152" class="b">after the run: poll GET /metrics until</text>
+  <text x="1122" y="176" class="small">DB rows = swipes sent, then print 8 results</text>
+
+  <!-- ============ Monitoring ============ -->
+  <rect x="1520" y="20" width="365" height="245" rx="10" fill="#faf5ff" stroke="#7c3aed" stroke-width="2"/>
+  <text x="1538" y="50" class="t2">Monitoring (Mac)</text>
+  <text x="1538" y="78" class="b bb">queue_monitor.py <tspan font-weight="400" class="small">· 5 s · mgmt API :15672</tspan></text>
+  <text x="1538" y="104" class="b bb">consumer_monitor.py <tspan font-weight="400" class="small">· :8081 /metrics</tspan></text>
+  <rect x="1538" y="118" width="330" height="135" rx="6" fill="#fff" stroke="#7c3aed" stroke-width="1.2"/>
+  <rect x="1815" y="125" width="40" height="17" rx="8" fill="#db2777"/><text x="1835" y="138" class="new">NEW</text>
+  <text x="1552" y="142" class="b bb">db_monitor.sh <tspan font-weight="400" class="small">· every 5 s</tspan></text>
+  <text x="1552" y="166" class="small">SSH ControlMaster → consumer EC2 → psql</text>
+  <text x="1552" y="188" class="small">password: read -s once, sent on stdin</text>
+  <text x="1552" y="210" class="small">TPS · inserts/s · cache hit · locks · WAL</text>
+  <text x="1552" y="232" class="small">DB size · connections by client → CSV</text>
+  <text x="1552" y="249" class="small" font-size="12">(DB CPU / memory: RDS CloudWatch)</text>
+
+  <!-- client <-> ALB arrows -->
+  <line x1="580" y1="188" x2="580" y2="282" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/>
+  <circle cx="580" cy="236" r="14" fill="#2563eb"/><text x="580" y="241" class="num">1</text>
+  <text x="602" y="242" class="lblue">POST /skiers/{r}/seasons/{s}/days/{d}/skiers/{id}</text>
+  <line x1="1040" y1="282" x2="1040" y2="191" stroke="#ea580c" stroke-width="3" marker-end="url(#mOrange)"/>
+  <circle cx="1040" cy="236" r="14" fill="#ea580c"/><text x="1040" y="241" class="num">8</text>
+    <text x="1062" y="242" class="lorange">WS push</text>
+  <line x1="1290" y1="188" x2="1290" y2="282" stroke="#0891b2" stroke-width="3" marker-end="url(#mTeal)"/>
+  <circle cx="1290" cy="236" r="15" fill="#0891b2"/><text x="1290" y="241" class="num">R1</text>
+  <text x="1312" y="232" class="lteal">GET /skiers/{id}/stats</text>
+  <text x="1312" y="252" class="lteal">GET /metrics (8 queries)</text>
+
+  <!-- ============ ALB ============ -->
+  <rect x="130" y="285" width="1630" height="110" rx="10" fill="#eef2ff" stroke="#334155" stroke-width="2"/>
+  <text x="155" y="320" class="t">AWS Application Load Balancer · listener HTTP:80 → target group skitrak-ingest (HTTP:8080, 4 instance targets)</text>
+  <text x="155" y="350" class="s">round robin · sticky lb_cookie (AWSALB, 1 day) · health check GET /ski-servlet/health 30 s / 5 s · healthy 2 / unhealthy 3</text>
+  <text x="155" y="374" class="s">idle timeout 300 s (idle WebSockets) · ≥ 2 subnets in different AZs · SG skitrak-alb → skitrak-ingest :8080</text>
+
+  <!-- ALB <-> servers -->
+  <g stroke-width="3">
+    <line x1="340" y1="395" x2="340" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="700" y1="458" x2="700" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1030" y1="395" x2="1030" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="1140" y1="458" x2="1140" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1300" y1="395" x2="1300" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="1410" y1="458" x2="1410" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1570" y1="395" x2="1570" y2="458" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <line x1="1680" y1="458" x2="1680" y2="397" stroke="#ea580c" marker-end="url(#mOrange)"/>
+  </g>
+
+  <!-- ============ server-v3 ingest-1 ============ -->
+  <rect x="130" y="460" width="790" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+  <text x="155" y="495" class="t">server-v3 · ingest-1</text>
+  <text x="155" y="520" class="s">Tomcat 9 · ski-servlet.war · setenv.sh: RABBITMQ_HOST + DB_URL / DB_USER / DB_PASSWORD</text>
+  <text x="160" y="556" class="b">• <tspan class="bb">AppLifecycle</tspan> (ServletContextListener) · RabbitMQ connections <tspan class="bb">+ HikariCP DataSource</tspan></text>
+  <rect x="845" y="542" width="40" height="17" rx="8" fill="#db2777"/><text x="865" y="555" class="new">NEW</text>
+  <text x="176" y="578" class="small">maximumPoolSize 10 · connectionTimeout 2 s → 503 · initializationFailTimeout −1 (deploys with DB down)</text>
+  <text x="160" y="610" class="b">• <tspan class="bb">SkierServlet</tspan> POST /skiers/* · validate (400) → <tspan class="bb">SwipePublisher</tspan> → 201 / 503</text>
+  <text x="176" y="632" class="small">ChannelPool · 32 confirm channels · persistent publish + waitForConfirms · reconnect with backoff</text>
+  <rect x="164" y="645" width="740" height="140" rx="6" fill="#ecfeff" stroke="#0891b2" stroke-width="1.5"/>
+  <rect x="850" y="652" width="40" height="17" rx="8" fill="#db2777"/><text x="870" y="665" class="new">NEW</text>
+  <text x="178" y="670" class="b">• <tspan class="bb">SkierServlet</tspan> GET /skiers/{id}/stats → per resort / day:</text>
+  <text x="194" y="692" class="small">total vertical, runs, favourite lift (mode()) · 404 if no rides · 503 on SQLException</text>
+  <text x="178" y="718" class="b">• <tspan class="bb">MetricsServlet</tspan> GET /metrics → all 8 queries, latencyMs each</text>
+  <text x="194" y="740" class="small">params skierId / resortId / dayId / topN (≤ 1000) / startTime / endTime · 503 only if all 8 fail</text>
+  <text x="178" y="768" class="b">• <tspan class="bb">dao/SkiTrakDao</tspan> · every SQL string · PreparedStatement · try-with-resources</text>
+  <text x="160" y="815" class="b">• <tspan class="bb">BackplaneSubscriber</tspan> · own queue on leaderboard.fanout</text>
+  <text x="160" y="845" class="b">• <tspan class="bb">LeaderboardEndpoint</tspan> WS /leaderboard/{resortID} → <tspan class="bb">LeaderboardHub</tspan></text>
+  <text x="176" y="867" class="small">local session registry → SessionSender per session (async, latest wins)</text>
+  <text x="160" y="899" class="b">• <tspan class="bb">HealthServlet</tspan> GET /health · 200 if broker connected, else 503</text>
+
+  <!-- other ingest servers -->
+  <g>
+    <rect x="975" y="460" width="230" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+    <text x="997" y="495" class="t">ingest-2</text>
+    <rect x="1245" y="460" width="230" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+    <text x="1267" y="495" class="t">ingest-3</text>
+    <rect x="1515" y="460" width="245" height="480" rx="10" fill="#e0f2fe" stroke="#334155" stroke-width="2"/>
+    <text x="1537" y="495" class="t">ingest-4</text>
+  </g>
+  <g class="b">
+    <text x="997" y="540">same server-v3 WAR</text><text x="997" y="566">launched from</text><text x="997" y="592">AMI of ingest-1</text>
+    <text x="997" y="640">own ChannelPool</text><text x="997" y="666">+ backplane queue</text>
+    <text x="997" y="714" class="bb" fill="#0e7490">own Hikari pool</text><text x="997" y="740" fill="#0e7490">(10 connections)</text>
+    <text x="997" y="800">all 4 used in</text><text x="997" y="826">every A3 test</text>
+
+    <text x="1267" y="540">same server-v3 WAR</text><text x="1267" y="566">launched from</text><text x="1267" y="592">AMI of ingest-1</text>
+    <text x="1267" y="640">own ChannelPool</text><text x="1267" y="666">+ backplane queue</text>
+    <text x="1267" y="714" class="bb" fill="#0e7490">own Hikari pool</text><text x="1267" y="740" fill="#0e7490">(10 connections)</text>
+    <text x="1267" y="800">all 4 used in</text><text x="1267" y="826">every A3 test</text>
+
+    <text x="1537" y="540">same server-v3 WAR</text><text x="1537" y="566">launched from</text><text x="1537" y="592">AMI of ingest-1</text>
+    <text x="1537" y="640">own ChannelPool</text><text x="1537" y="666">+ backplane queue</text>
+    <text x="1537" y="714" class="bb" fill="#0e7490">own Hikari pool</text><text x="1537" y="740" fill="#0e7490">(10 connections)</text>
+    <text x="1537" y="800">all 4 used in</text><text x="1537" y="826">every A3 test</text>
+  </g>
+
+  <!-- servers -> broker bus (blue) and fanout -> servers bus (orange) -->
+  <g fill="none" stroke-width="3">
+    <polyline points="340,940 340,970 1570,970 1570,940" stroke="#2563eb"/>
+    <line x1="1030" y1="940" x2="1030" y2="970" stroke="#2563eb"/>
+    <line x1="1300" y1="940" x2="1300" y2="970" stroke="#2563eb"/>
+    <line x1="405" y1="970" x2="405" y2="1093" stroke="#2563eb" marker-end="url(#mBlue)"/>
+    <polyline points="1510,1093 1510,990 700,990 700,943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1140" y1="990" x2="1140" y2="943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1410" y1="990" x2="1410" y2="943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1680" y1="990" x2="1680" y2="943" stroke="#ea580c" marker-end="url(#mOrange)"/>
+    <line x1="1510" y1="990" x2="1680" y2="990" stroke="#ea580c"/>
+  </g>
+
+  <!-- ============ RabbitMQ broker ============ -->
+  <rect x="130" y="1010" width="1630" height="460" rx="10" fill="#fff7ed" stroke="#334155" stroke-width="2"/>
+  <circle cx="405" cy="1040" r="14" fill="#2563eb"/><text x="405" y="1045" class="num">2</text>
+  <text x="428" y="1046" class="lblue">publish (persistent) + confirm</text>
+  <text x="760" y="1040" class="t">RabbitMQ broker · separate EC2 (t3.small)</text>
+  <text x="760" y="1066" class="s">Docker rabbitmq:3.13-management · :5672 from ingest + consumer SGs · :15672 from my IP</text>
+  <circle cx="1510" cy="1040" r="14" fill="#ea580c"/><text x="1510" y="1045" class="num">7</text>
+  <text x="1532" y="1046" class="lorange">copy to every server</text>
+
+  <rect x="175" y="1095" width="450" height="95" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="195" y="1128" class="t2">skitrak.exchange</text>
+  <text x="195" y="1158" class="s">topic · routing key resort.{resortID}</text>
+  <line x1="625" y1="1142" x2="678" y2="1142" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/>
+  <circle cx="650" cy="1118" r="13" fill="#2563eb"/><text x="650" y="1123" class="num">3</text>
+
+  <rect x="175" y="1220" width="215" height="140" rx="6" fill="#fff" stroke="#64748b" stroke-dasharray="7 5"/>
+  <text x="190" y="1250" class="b bb">skitrak.dlx →</text>
+  <text x="190" y="1272" class="b bb">skitrak.dlq</text>
+  <text x="190" y="1298" class="small">poison / bad event</text>
+  <text x="190" y="1318" class="small">(validate() fails), TTL,</text>
+  <text x="190" y="1338" class="small">3 aggregation retries</text>
+
+  <rect x="410" y="1220" width="215" height="140" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <rect x="570" y="1228" width="40" height="17" rx="8" fill="#db2777"/><text x="590" y="1241" class="new">NEW</text>
+  <text x="425" y="1272" class="b bb">skitrak.db.dlq</text>
+  <text x="425" y="1298" class="small">the one row the DB</text>
+  <text x="425" y="1318" class="small">still rejects after bisection</text>
+  <text x="425" y="1338" class="small">+ x-failure-reason header</text>
+
+  <rect x="680" y="1095" width="570" height="245" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="700" y="1127" class="t2">10 durable queues (one FIFO per resort)</text>
+  <g font-size="15" fill="#7c2d12" text-anchor="middle">
+    <rect x="700" y="1140" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="782" y="1165">resort.1</text>
+    <rect x="882" y="1140" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="964" y="1165">resort.2</text>
+    <rect x="1064" y="1140" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="1146" y="1165">resort.3</text>
+    <rect x="700" y="1188" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="782" y="1213">resort.4</text>
+    <rect x="882" y="1188" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="964" y="1213">…</text>
+    <rect x="1064" y="1188" width="165" height="38" rx="5" fill="#fed7aa" stroke="#fb923c"/><text x="1146" y="1213">resort.10</text>
+  </g>
+  <text x="700" y="1256" class="small">x-message-ttl 1 h · x-max-length 1,000,000 · overflow reject-publish</text>
+  <text x="700" y="1278" class="small">→ full queue nacks the publish → 503 → client retries</text>
+  <text x="700" y="1300" class="small">DLX skitrak.dlx · single-active-consumer (keeps per-resort order)</text>
+  <text x="700" y="1324" class="small" fill="#15803d" font-weight="700">unacked until the swipe is committed in PostgreSQL</text>
+
+  <rect x="1295" y="1095" width="430" height="200" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="1313" y="1127" class="t2">leaderboard.fanout (backplane)</text>
+  <text x="1313" y="1155" class="small">fanout, durable · every bound queue gets a copy</text>
+  <text x="1313" y="1181" class="b">1 queue per ingest server:</text>
+  <text x="1313" y="1204" class="small">leaderboard.ws.&lt;serverId&gt;.&lt;uuid8&gt;</text>
+  <text x="1313" y="1228" class="small">exclusive · auto-delete · non-durable</text>
+  <text x="1313" y="1252" class="small">TTL 5 s · max-length 1000 · autoAck</text>
+  <text x="1313" y="1276" class="small">(snapshots: old ones are safe to drop)</text>
+
+  <!-- broker <-> consumer -->
+  <line x1="965" y1="1340" x2="965" y2="1578" stroke="#2563eb" stroke-width="3" marker-end="url(#mBlue)"/>
+  <circle cx="965" cy="1500" r="14" fill="#2563eb"/><text x="965" y="1505" class="num">4</text>
+  <text x="988" y="1506" class="lblue">consume (manual ack)</text>
+  <line x1="1180" y1="1578" x2="1180" y2="1343" stroke="#16a34a" stroke-width="3" marker-end="url(#mGreen)"/>
+  <circle cx="1180" cy="1440" r="15" fill="#16a34a"/><text x="1180" y="1445" class="num">D3</text>
+  <text x="1204" y="1436" class="lgreen">basicAck(multiple=true)</text>
+  <text x="1204" y="1456" class="lgreen">only after DB commit</text>
+  <line x1="1510" y1="1578" x2="1510" y2="1298" stroke="#ea580c" stroke-width="3" marker-end="url(#mOrange)"/>
+  <circle cx="1510" cy="1520" r="14" fill="#ea580c"/><text x="1510" y="1525" class="num">6</text>
+  <text x="1532" y="1526" class="lorange">publish leaderboard</text>
+  <line x1="282" y1="1578" x2="282" y2="1363" stroke="#64748b" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#mGray)"/>
+  <text x="140" y="1500" class="lgray">nack(requeue</text><text x="140" y="1520" class="lgray">=false)</text>
+  <line x1="518" y1="1578" x2="518" y2="1363" stroke="#16a34a" stroke-width="2.5" stroke-dasharray="7 5" marker-end="url(#mGreen)"/>
+  <text x="530" y="1500" class="lgreen" font-size="15">publish + confirm</text><text x="530" y="1520" class="lgreen" font-size="15">(DbDeadLetterPublisher)</text>
+
+  <!-- ============ Consumer ============ -->
+  <rect x="130" y="1580" width="1630" height="480" rx="10" fill="#dcfce7" stroke="#334155" stroke-width="2"/>
+  <text x="155" y="1614" class="t">consumer-v3 · separate EC2 (t3.small) · java -jar skitrak-consumer-v3.jar · systemd Restart=always + health timer</text>
+  <g>
+    <rect x="160" y="1630" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1657" class="b"><tspan class="bb">ConsumerSupervisor</tspan> · 1 connection = 10 resort channels + broadcaster + admin · shutdown: drain DbWriter, then close the connection</text>
+    <rect x="160" y="1680" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1707" class="b"><tspan class="bb">ResortConsumer ×10</tspan> · 1 channel per queue · prefetch 200 · <tspan fill="#15803d" font-weight="700">validate() → AckTracker.register(tag) → aggregate + enqueue · never acks on delivery</tspan></text>
+    <rect x="1676" y="1686" width="40" height="17" rx="8" fill="#db2777"/><text x="1696" y="1699" class="new">NEW</text>
+    <rect x="160" y="1730" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1757" class="b"><tspan class="bb">Dispatch pool</tspan> 2–10 threads · <tspan class="bb">AutoScaler</tspan> every 5 s: ready &gt; 500 → threads ×2 · ready &lt; 50 three times in a row → ÷2</text>
+    <rect x="160" y="1780" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1807" class="b"><tspan class="bb">AggregatorPool</tspan> 10 lanes (resortID mod 10) → <tspan class="bb">Aggregator</tspan> dedupe eventId → skierVertical += vertical → <tspan class="bb">TopN</tspan>(10) per resort:day</text>
+    <circle cx="1705" cy="1801" r="13" fill="#2563eb"/><text x="1705" y="1806" class="num">5</text>
+    <rect x="160" y="1830" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="1857" class="b"><tspan class="bb">LeaderboardBroadcaster</tspan> · every 100 ms, publish the Top-10 of each changed board once · non-persistent</text>
+
+    <rect x="160" y="1880" width="1570" height="118" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+    <rect x="1676" y="1887" width="40" height="17" rx="8" fill="#db2777"/><text x="1696" y="1900" class="new">NEW</text>
+    <circle cx="190" cy="1904" r="15" fill="#16a34a"/><text x="190" y="1909" class="num">D1</text>
+    <text x="215" y="1910" class="b"><tspan class="bb">DbWriter</tspan> (write-behind) · bounded ArrayBlockingQueue 100,000 → <tspan class="bb">4 db-writer threads</tspan> · flush at 500 rows or 500 ms</text>
+    <text x="215" y="1936" class="b">INSERT INTO lift_rides … <tspan class="bb">ON CONFLICT (event_id) DO NOTHING</tspan> · reWriteBatchedInserts=true · one transaction per batch</text>
+    <text x="215" y="1962" class="b"><tspan class="bb">DbCircuitBreaker</tspan>: DB down (SQLState 08/28/53/57P) → backoff; 5 failures → OPEN 5 s → one HALF_OPEN probe</text>
+    <text x="215" y="1988" class="b">data error → <tspan class="bb">bisect</tspan> the batch → the one bad row goes to skitrak.db.dlq · commit → <tspan class="bb">AckTracker</tspan>.complete → ack</text>
+
+    <rect x="160" y="2006" width="1570" height="42" rx="6" fill="#fff" stroke="#cbd5e1"/>
+    <text x="180" y="2033" class="b"><tspan class="bb">HealthServer</tspan> :8081 · /health · /metrics (processed, lag, depths, <tspan fill="#15803d" font-weight="700">dbRowsWritten, dbPending, circuit state, rowsDeadLettered</tspan>) · /leaderboard</text>
+  </g>
+
+  <!-- consumer -> RDS -->
+  <line x1="900" y1="2060" x2="900" y2="2138" stroke="#16a34a" stroke-width="3.5" marker-end="url(#mGreen)"/>
+  <circle cx="900" cy="2098" r="15" fill="#16a34a"/><text x="900" y="2103" class="num">D2</text>
+  <text x="925" y="2094" class="lgreen">batched INSERT + COMMIT (result → ack / bisect / retry)</text>
+  <text x="925" y="2114" class="lgreen">Hikari pool 4 (1 per writer) · socketTimeout 30 s</text>
+
+  <!-- servers -> RDS read path (left margin) -->
+  <polyline points="130,700 70,700 70,2250 128,2250" fill="none" stroke="#0891b2" stroke-width="3.5" marker-end="url(#mTeal)"/>
+  <circle cx="70" cy="1180" r="15" fill="#0891b2"/><text x="70" y="1185" class="num">R2</text>
+  <text x="58" y="1700" class="lteal" transform="rotate(-90 58 1700)" text-anchor="middle">SELECT via HikariCP (each of the 4 servers: 10 connections, 2 s timeout)</text>
+
+  <!-- ============ RDS ============ -->
+  <rect x="130" y="2140" width="1630" height="250" rx="10" fill="#ecfeff" stroke="#0e7490" stroke-width="2.5"/>
+  <rect x="1700" y="2150" width="40" height="17" rx="8" fill="#db2777"/><text x="1720" y="2163" class="new">NEW</text>
+  <text x="155" y="2173" class="t">Amazon RDS for PostgreSQL 16 · db.t3.micro · database skitrak · no public access</text>
+  <text x="155" y="2199" class="s">SG: :5432 only from the ingest + consumer SGs · sslmode=require · max_connections 79, in use ≈ 44 (4 servers × 10 + 4 writers) · gp3 storage</text>
+  <rect x="160" y="2213" width="560" height="160" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="178" y="2241" class="t2">table lift_rides</text>
+  <text x="178" y="2267" class="b">event_id UUID PRIMARY KEY (idempotent writes)</text>
+  <text x="178" y="2291" class="small">skier_id · resort_id · day_id · lift_id · vertical · ride_time</text>
+  <text x="178" y="2313" class="small">event_ts TIMESTAMPTZ · inserted_at DEFAULT now()</text>
+  <text x="178" y="2335" class="small">write latency = inserted_at − event_ts</text>
+  <text x="178" y="2360" class="small">schema: database/schema.sql</text>
+  <rect x="740" y="2213" width="560" height="160" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="758" y="2241" class="t2">indexes</text>
+  <text x="758" y="2268" class="b">idx_rides_skier (skier_id) <tspan class="small">→ Q1, Q3</tspan></text>
+  <text x="758" y="2296" class="b">idx_rides_resort_day_skier</text>
+  <text x="758" y="2318" class="small">(resort_id, day_id, skier_id) INCLUDE (vertical) → Q2, index-only</text>
+  <text x="758" y="2346" class="b">idx_rides_event_ts <tspan class="small">(event_ts) INCLUDE (skier_id) → Q4</tspan></text>
+  <rect x="1320" y="2213" width="420" height="160" rx="6" fill="#fff" stroke="#94a3b8"/>
+  <text x="1338" y="2241" class="t2">SkiTrakDao — 8 queries</text>
+  <text x="1338" y="2266" class="small">Q1 skier stats per resort/day · Q2 resort leaderboard</text>
+  <text x="1338" y="2288" class="small">Q3 resorts a skier visited · Q4 active skiers in window</text>
+  <text x="1338" y="2310" class="small">Q5 swipes per minute · Q6 top skiers</text>
+  <text x="1338" y="2332" class="small">Q7 top resorts · Q8 participation pattern</text>
+  <text x="1338" y="2358" class="small">aggregation done in SQL (GROUP BY), not Java</text>
+
+  <!-- monitoring dotted lines -->
+  <g fill="none" stroke="#7c3aed" stroke-width="2.5" stroke-dasharray="2 5">
+    <polyline points="1800,265 1800,1160 1763,1160" marker-end="url(#mPurple)"/>
+    <polyline points="1800,1160 1800,2030 1763,2030" marker-end="url(#mPurple)"/>
+    <polyline points="1860,265 1860,2270 1763,2270" marker-end="url(#mPurple)"/>
+  </g>
+  <text x="1812" y="1140" class="lpurple">:15672</text>
+  <text x="1812" y="2010" class="lpurple">:8081</text>
+  <text x="1848" y="1700" class="lpurple" transform="rotate(-90 1848 1700)" text-anchor="middle">:5432 via SSH jump (consumer EC2)</text>
+
+  <text x="130" y="2425" class="s">All instances in us-west-2, same VPC. Ingest and consumer reach the broker and RDS by private address. Green and teal paths and pink NEW tags = what Assignment 3 added on top of the A2 architecture.</text>
+</svg>

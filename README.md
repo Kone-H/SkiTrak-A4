@@ -2,6 +2,13 @@
 
 This is the A3 final version of SkiTrak, used as the starting point for A4 (Part A: optimization; Part B: the concierge agent).
 
+## Architecture
+
+![A3 architecture](docs/A3_architecture.png)
+
+- English diagram: [docs/A3_architecture.png](docs/A3_architecture.png) (source: `docs/A3_architecture.svg`)
+- Chinese diagram and write-up: [docs/A3_architecture_zh.png](docs/A3_architecture_zh.png), [docs/A3_architecture_zh.md](docs/A3_architecture_zh.md)
+
 ## What's here
 
 | Folder | What it is |
