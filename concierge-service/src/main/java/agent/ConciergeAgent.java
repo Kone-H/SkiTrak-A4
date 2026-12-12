@@ -8,6 +8,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.annotations.SerializedName;
 import resilience.CircuitBreaker;
 import resilience.Fallback;
+import resilience.ResilienceSupport;
 
 import java.io.IOException;
 import java.net.URI;
@@ -42,18 +43,23 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
     private final URI skiTrakBaseUrl;
     private final ResortInfoRetriever retriever;
     private final Gson gson = new Gson();
-    private final DownstreamHttp http = new DownstreamHttp();
+    private final DownstreamHttp http;
     private final MockLlmClient model;
-    private final CircuitBreaker circuitBreaker = new CircuitBreaker(3, 10_000);
-    private final Fallback fallback = new Fallback();
+    private final CircuitBreaker circuitBreaker;
+    private final Fallback fallback;
 
     public ConciergeAgent() {
         this(null);
     }
 
     public ConciergeAgent(ResortInfoRetriever retriever) {
+        this(retriever, new ResilienceSupport());
+    }
+
+    public ConciergeAgent(ResortInfoRetriever retriever, ResilienceSupport resilience) {
         this(URI.create(System.getenv().getOrDefault("SKITRAK_BASE_URL", "http://localhost:8080/ski-servlet")),
-                URI.create(System.getenv().getOrDefault("MOCK_LLM_BASE_URL", "http://localhost:9000")), retriever);
+                URI.create(System.getenv().getOrDefault("MOCK_LLM_BASE_URL", "http://localhost:9000")),
+                retriever, resilience);
     }
 
     public ConciergeAgent(URI skiTrakBaseUrl, URI mockLlmBaseUrl) {
@@ -61,8 +67,17 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
     }
 
     public ConciergeAgent(URI skiTrakBaseUrl, URI mockLlmBaseUrl, ResortInfoRetriever retriever) {
+        this(skiTrakBaseUrl, mockLlmBaseUrl, retriever, new ResilienceSupport());
+    }
+
+    public ConciergeAgent(URI skiTrakBaseUrl, URI mockLlmBaseUrl, ResortInfoRetriever retriever,
+            ResilienceSupport resilience) {
+        ResilienceSupport support = resilience == null ? new ResilienceSupport() : resilience;
         this.skiTrakBaseUrl = skiTrakBaseUrl;
         this.retriever = retriever;
+        this.http = new DownstreamHttp(support.retryPolicy());
+        this.circuitBreaker = support.circuitBreaker();
+        this.fallback = support.fallback();
         this.model = new MockLlmClient(mockLlmBaseUrl, http);
     }
 

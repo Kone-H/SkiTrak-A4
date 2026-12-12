@@ -2,6 +2,7 @@ package async;
 import agent.ConciergeAgent;
 import agent.ResortInfoRetriever;
 import com.google.gson.Gson;
+import resilience.ResilienceSupport;
 import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -32,10 +33,11 @@ public class JobStatusAPI extends HttpServlet{
     @Override
     public void init() throws ServletException{
         this.store = new JobStore();
+        ResilienceSupport resilience = new ResilienceSupport();
         ResortInfoRetriever retriever = (ResortInfoRetriever) getServletContext()
                 .getAttribute(ResortInfoRetriever.CONTEXT_ATTRIBUTE);
-        AsyncJobProcess.Agent agent = new ConciergeAgent(retriever);
-        this.jobProcessor = new AsyncJobProcess(this.store, agent);
+        AsyncJobProcess.Agent agent = new ConciergeAgent(retriever, resilience);
+        this.jobProcessor = new AsyncJobProcess(this.store, agent, resilience);
     }
 
     @Override

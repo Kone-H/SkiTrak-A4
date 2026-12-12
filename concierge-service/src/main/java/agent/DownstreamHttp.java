@@ -19,7 +19,15 @@ final class DownstreamHttp {
     private final HttpClient client = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(2))
             .build();
-    private final RetryPolicy retryPolicy = new RetryPolicy(2, 200);
+    private final RetryPolicy retryPolicy;
+
+    DownstreamHttp() {
+        this(new RetryPolicy(2, 200));
+    }
+
+    DownstreamHttp(RetryPolicy retryPolicy) {
+        this.retryPolicy = retryPolicy;
+    }
 
     HttpResponse<String> send(HttpRequest request, Duration timeout, long deadline)
             throws IOException, InterruptedException, TimeoutException {

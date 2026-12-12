@@ -13,6 +13,8 @@ Submit `{"skierId":"77","question":"What is my rank?"}` to `POST /concierge/jobs
 
 Each worker starts a 10-second budget when it begins answering. Individual A3 calls have a 2-second timeout and each model call has a 2.5-second timeout. Retries and the final generation share the worker budget.
 
+The servlet constructs one `ResilienceSupport` (circuit breaker, retry policy, fallback) and shares it between `AsyncJobProcess` / `JobRunnable` and `ConciergeAgent`. HTTP 429 and 5xx calls retry through `RetryPolicy`. If the model is skipped because the breaker is open, or a downstream call still fails after retries, the job finishes as `SUCCEEDED` with `fallback=true` instead of `FAILED`. Validation errors still fail the job.
+
 ## Team integration
 
 - The worker callback `String generateAnswer(String skierId, String question)` also supports a test agent that returns plain text. The production Agent adds metadata through `generateResult`.

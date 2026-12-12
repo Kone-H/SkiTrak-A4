@@ -6,6 +6,10 @@ import async.JobResult;
 import async.JobRunnable;
 import async.JobStatus;
 import com.google.gson.Gson;
+import resilience.CircuitBreaker;
+import resilience.Fallback;
+import resilience.ResilienceSupport;
+import resilience.RetryPolicy;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
@@ -47,14 +51,21 @@ class ConciergeAgentTest {
     private volatile String modelTool;
     private volatile boolean repeatTool;
     private volatile int finalStatus = 200;
+    private volatile int statsStatus = 200;
 
     @BeforeEach
     void startUpstreams() throws IOException {
+        statsStatus = 200;
+        finalStatus = 200;
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         baseUrl = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
         server.createContext("/skiers/", exchange -> {
             String path = exchange.getRequestURI().getPath();
             statsCalls.add(path);
+            if (statsStatus != 200) {
+                send(exchange, statsStatus, "{}");
+                return;
+            }
             send(exchange, path.equals("/skiers/77/stats") ? 200 : 404, STATS);
         });
         server.createContext("/metrics", exchange -> {
@@ -178,6 +189,55 @@ class ConciergeAgentTest {
 
         assertEquals(JobStatus.SUCCEEDED, job.getStatus());
         assertEquals("Test answer", job.getResult());
+    }
+
+    @Test
+    void jobWorkerFallsBackWhenStatsApiKeepsFailing() {
+        statsStatus = 500;
+        ResilienceSupport support = new ResilienceSupport();
+        JobRecord job = new JobRecord("job-stats-down");
+        new JobRunnable(job, "77", "How did I do?", new ConciergeAgent(baseUrl, baseUrl, null, support), support)
+                .run();
+
+        JsonObject result = new Gson().toJsonTree(job).getAsJsonObject();
+        assertEquals("SUCCEEDED", result.get("status").getAsString());
+        assertTrue(result.get("fallback").getAsBoolean());
+        assertTrue(result.get("result").getAsString().contains("temporarily unavailable"));
+        assertTrue(statsCalls.size() >= 2, "RetryPolicy should retry HTTP 5xx before falling back");
+    }
+
+    @Test
+    void jobWorkerKeepsValidationErrorsFailed() {
+        AsyncJobProcess.Agent invalid = (skier, question) -> {
+            throw new IllegalArgumentException("question must contain 1 to 4000 characters");
+        };
+        JobRecord job = new JobRecord("job-bad-input");
+        new JobRunnable(job, "77", " ", invalid).run();
+
+        assertEquals(JobStatus.FAILED, job.getStatus());
+        assertTrue(job.getErrorMessage().contains("question must contain"));
+    }
+
+    @Test
+    void sharedCircuitBreakerOpensAcrossJobsAndSkipsTheModel() throws Exception {
+        ResilienceSupport support = new ResilienceSupport(
+                new CircuitBreaker(1, 60_000), new Fallback(), new RetryPolicy(2, 200));
+        ConciergeAgent agent = new ConciergeAgent(baseUrl, baseUrl, null, support);
+        modelTool = "get_skier_stats";
+        repeatTool = true;
+
+        JobRecord first = new JobRecord("job-open-1");
+        new JobRunnable(first, "77", "How did I do?", agent, support).run();
+        assertTrue(new Gson().toJsonTree(first).getAsJsonObject().get("fallback").getAsBoolean());
+        int modelCallsAfterFailure = modelCalls.size();
+        assertTrue(modelCallsAfterFailure >= 1);
+
+        JobRecord second = new JobRecord("job-open-2");
+        new JobRunnable(second, "77", "How did I do?", agent, support).run();
+        JsonObject result = new Gson().toJsonTree(second).getAsJsonObject();
+        assertEquals("SUCCEEDED", result.get("status").getAsString());
+        assertTrue(result.get("fallback").getAsBoolean());
+        assertEquals(modelCallsAfterFailure, modelCalls.size(), "open breaker skips the model");
     }
 
     private ConciergeAgent agent() {
