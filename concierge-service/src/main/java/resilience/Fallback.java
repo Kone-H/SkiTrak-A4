@@ -4,6 +4,6 @@ package resilience;
 public class Fallback {
     public String FallbackAnswer(String statsSummary){
         return "Personalized recommendations are temporarily unavailable." + "\n" +
-        "Here are your skiing stats for today:\n" + statsSummary;
+        "Here are your recorded skiing stats:\n" + statsSummary;
     }  
 }

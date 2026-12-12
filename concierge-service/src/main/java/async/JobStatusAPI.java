@@ -1,4 +1,6 @@
 package async;
+import agent.ConciergeAgent;
+import agent.ResortInfoRetriever;
 import com.google.gson.Gson;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -27,9 +29,12 @@ public class JobStatusAPI extends HttpServlet{
     private JobStore store;
     private AsyncJobProcess jobProcessor;
 
+    @Override
     public void init() throws ServletException{
         this.store = new JobStore();
-        AsyncJobProcess.Agent agent = new AsyncJobProcess.Agent();// come from member 2's
+        ResortInfoRetriever retriever = (ResortInfoRetriever) getServletContext()
+                .getAttribute(ResortInfoRetriever.CONTEXT_ATTRIBUTE);
+        AsyncJobProcess.Agent agent = new ConciergeAgent(retriever);
         this.jobProcessor = new AsyncJobProcess(this.store, agent);
     }
 

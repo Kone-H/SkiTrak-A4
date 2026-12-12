@@ -17,8 +17,10 @@ public class JobRunnable implements Runnable {
     public void run(){
         job.setRunning();
         try{
-            String answer = agent.generateAnswer(skierId, question);
-            job.setSucceeded(answer);
+            job.setSucceededWithDetails(agent.generateResult(skierId, question));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            job.setFailed("Agent job was interrupted");
         } catch (Exception e) {
             job.setFailed(e.getMessage());
         } 

@@ -10,8 +10,17 @@ import java.util.concurrent.RejectedExecutionException;
 
 /* workflow: Create jobId -> save records in store -> enqueue work to thread */
 public class AsyncJobProcess {
+    @FunctionalInterface
+    public interface Agent {
+        String generateAnswer(String skierId, String question) throws Exception;
+
+        default JobResult generateResult(String skierId, String question) throws Exception {
+            return new JobResult(generateAnswer(skierId, question), false, JobResult.Usage.NONE);
+        }
+    }
+
     private final JobStore store;
-    private final Agent agent; // come from member 2's
+    private final Agent agent;
     private ThreadPoolExecutor workerpool;
     //queue to store unprocessed jobs
     private final BlockingQueue<Runnable> queue;

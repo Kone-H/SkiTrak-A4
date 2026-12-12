@@ -1,0 +1,217 @@
+package agent;
+
+import async.AsyncJobProcess;
+import async.JobRecord;
+import async.JobResult;
+import async.JobRunnable;
+import async.JobStatus;
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.List;
+import java.util.OptionalInt;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ConciergeAgentTest {
+    private static final String STATS = "{\"skierId\":77,\"totalRuns\":4,\"totalVertical\":1800,"
+            + "\"perResortDay\":[{\"resortID\":3,\"dayID\":2,\"runs\":3,\"vertical\":1500},"
+            + "{\"resortID\":5,\"dayID\":1,\"runs\":1,\"vertical\":300}]}";
+    private static final String LEADERBOARD = "{\"core\":{\"resortLeaderboard\":"
+            + "{\"result\":[{\"skier_id\":45},{\"skier_id\":77}]}}}";
+    private static final String USAGE = ",\"usage\":{\"prompt_tokens\":20,\"completion_tokens\":5,"
+            + "\"estimated_cost_usd\":0.00024}}";
+
+    private final List<String> statsCalls = new CopyOnWriteArrayList<>();
+    private final List<String> leaderboardCalls = new CopyOnWriteArrayList<>();
+    private final List<JsonObject> modelCalls = new CopyOnWriteArrayList<>();
+    private HttpServer server;
+    private URI baseUrl;
+    private volatile String modelTool;
+    private volatile boolean repeatTool;
+    private volatile int finalStatus = 200;
+
+    @BeforeEach
+    void startUpstreams() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        baseUrl = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+        server.createContext("/skiers/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            statsCalls.add(path);
+            send(exchange, path.equals("/skiers/77/stats") ? 200 : 404, STATS);
+        });
+        server.createContext("/metrics", exchange -> {
+            leaderboardCalls.add(exchange.getRequestURI().getQuery());
+            send(exchange, 200, LEADERBOARD);
+        });
+        server.createContext("/v1/chat/completions", this::respondToModel);
+        server.start();
+    }
+
+    @AfterEach
+    void stopUpstreams() {
+        server.stop(0);
+    }
+
+    @Test
+    void usesTheJobsSkierAndReturnsToolResultsWithCombinedUsage() throws Exception {
+        modelTool = "get_skier_stats";
+        JobResult result = agent().generateResult("77", "How did I do?");
+
+        assertFalse(result.isFallback());
+        assertEquals(List.of("/skiers/77/stats"), statsCalls);
+        assertEquals(2, modelCalls.size());
+        JsonObject tool = lastToolMessage();
+        assertEquals("call_123", tool.get("tool_call_id").getAsString());
+        assertTrue(tool.get("content").getAsString().contains("Skier 77"));
+        assertTrue(tool.get("content").getAsString().contains("3 runs and 1500 vertical feet"));
+        assertFalse(modelCalls.get(1).has("tools"));
+        assertEquals(50, result.getUsage().getTotalTokens());
+        assertEquals(new BigDecimal("0.00048"), result.getUsage().getEstimatedCostUsd());
+        assertEquals(2, result.getUsage().getResponsesWithUsage());
+    }
+
+    @Test
+    void modelCanRequestLeaderboardAndExistingLeaderboardIsReused() throws Exception {
+        modelTool = "get_resort_leaderboard";
+        ConciergeAgent agent = agent();
+        JobResult implicit = agent.generateResult("77", "How do I compare with other skiers?");
+
+        assertTrue(implicit.getAnswer().contains("ranks 2 of 2"));
+        assertTrue(lastToolMessage().get("content").getAsString().contains("ranks 2 of 2"));
+        assertEquals(List.of("skierId=77&resortId=3&dayId=2&topN=10"), leaderboardCalls);
+
+        JobResult explicit = agent.generateResult("77", "What is my ranking?");
+        assertTrue(explicit.getAnswer().contains("ranks 2 of 2"));
+        assertEquals(2, leaderboardCalls.size(), "one leaderboard read per job");
+    }
+
+    @Test
+    void retrievalUsesOnlyTheRelevantBoundedSnippetsAndReusesThemForTools() throws Exception {
+        modelTool = "search_resort_info";
+        AtomicInteger searches = new AtomicInteger();
+        ResortInfoRetriever retriever = (question, resortId, timeout) -> {
+            searches.incrementAndGet();
+            assertEquals("Which lift is open at resort 3?", question);
+            assertEquals(OptionalInt.of(3), resortId);
+            assertTrue(timeout.compareTo(Duration.ofSeconds(2)) <= 0);
+            return List.of("Main Lift is open until 4.", "x".repeat(500) + "TRUNCATED",
+                    "Summit lift is closed.", "FOURTH ENTRY");
+        };
+
+        JobResult result = new ConciergeAgent(baseUrl, baseUrl, retriever)
+                .generateResult("77", "Which lift is open at resort 3?");
+
+        assertEquals(1, searches.get());
+        String facts = lastToolMessage().get("content").getAsString();
+        assertTrue(facts.contains("Main Lift is open until 4."));
+        assertTrue(facts.contains("Summit lift is closed."));
+        assertFalse(facts.contains("TRUNCATED"));
+        assertFalse(facts.contains("FOURTH ENTRY"));
+        assertTrue(result.getAnswer().contains("Main Lift is open until 4."));
+    }
+
+    @Test
+    void repeatedModelToolRequestFallsBackAfterOneRoundAndRetainsUsage() throws Exception {
+        modelTool = "get_skier_stats";
+        repeatTool = true;
+        JobResult result = agent().generateResult("77", "How did I do?");
+
+        assertTrue(result.isFallback());
+        assertEquals(2, modelCalls.size());
+        assertEquals(2, result.getUsage().getResponsesWithUsage());
+        assertTrue(result.getAnswer().contains("3 runs and 1500 vertical feet"));
+    }
+
+    @Test
+    void resortQuestionCanBeAnsweredForASkierWithoutRideRecords() throws Exception {
+        modelTool = "search_resort_info";
+        ResortInfoRetriever retriever = (question, resortId, timeout) -> {
+            assertEquals(OptionalInt.of(3), resortId);
+            return List.of("The resort closes at 4.");
+        };
+        JobResult result = new ConciergeAgent(baseUrl, baseUrl, retriever)
+                .generateResult("99", "What are the hours at resort 3?");
+
+        assertFalse(result.isFallback());
+        assertTrue(result.getAnswer().contains("The resort closes at 4."));
+        assertEquals(2, modelCalls.size());
+    }
+
+    @Test
+    void throttledFollowUpPreservesFirstResponseUsageInTheJob() {
+        modelTool = "get_skier_stats";
+        finalStatus = 429;
+        JobRecord job = new JobRecord("job-77");
+        new JobRunnable(job, "77", "How did I do?", agent()).run();
+
+        JsonObject result = new Gson().toJsonTree(job).getAsJsonObject();
+        assertEquals("SUCCEEDED", result.get("status").getAsString());
+        assertTrue(result.get("fallback").getAsBoolean());
+        assertTrue(result.get("result").getAsString().contains("3 runs"));
+        assertEquals(25, result.getAsJsonObject("usage").get("totalTokens").getAsLong());
+        assertEquals(2, modelCalls.size(), "Retry-After exceeds the budget for retrying");
+    }
+
+    @Test
+    void simpleWorkerAgentCanStillReturnAString() {
+        AsyncJobProcess.Agent fake = (skier, question) -> "Test answer";
+        JobRecord job = new JobRecord("fake-job");
+        new JobRunnable(job, "77", "How did I do?", fake).run();
+
+        assertEquals(JobStatus.SUCCEEDED, job.getStatus());
+        assertEquals("Test answer", job.getResult());
+    }
+
+    private ConciergeAgent agent() {
+        return new ConciergeAgent(baseUrl, baseUrl);
+    }
+
+    private JsonObject lastToolMessage() {
+        JsonArray messages = modelCalls.get(modelCalls.size() - 1).getAsJsonArray("messages");
+        return messages.get(messages.size() - 1).getAsJsonObject();
+    }
+
+    private void respondToModel(HttpExchange exchange) throws IOException {
+        JsonObject request = JsonParser.parseString(
+                new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+        modelCalls.add(request);
+        if (modelTool != null && (request.has("tools") || repeatTool)) {
+            String call = "{\"choices\":[{\"message\":{\"tool_calls\":[{\"id\":\"call_123\","
+                    + "\"type\":\"function\",\"function\":{\"name\":\"" + modelTool
+                    + "\",\"arguments\":\"{\\\"skierID\\\":12345}\"}}]}}]" + USAGE;
+            send(exchange, 200, call);
+        } else if (finalStatus == 429) {
+            exchange.getResponseHeaders().set("Retry-After", "5");
+            send(exchange, finalStatus, "{}");
+        } else {
+            send(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"Model answer\"}}]" + USAGE);
+        }
+    }
+
+    private static void send(HttpExchange exchange, int status, String json) throws IOException {
+        byte[] bytes = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, bytes.length);
+        try (var body = exchange.getResponseBody()) {
+            body.write(bytes);
+        }
+    }
+}

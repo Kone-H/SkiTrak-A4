@@ -7,6 +7,8 @@ public class JobRecord {
     private JobStatus status;
     private String result;
     private String errorMessage;
+    private Boolean fallback;
+    private JobResult.Usage usage;
     //constructor: initialize jobId. status must be PENDING, so no need to set here
     public JobRecord(String jobId) {
         if (jobId == null || jobId.isEmpty()) {
@@ -38,11 +40,17 @@ public class JobRecord {
         this.status = JobStatus.RUNNING;
     }
     public synchronized void setSucceeded(String result) {
+        setSucceededWithDetails(new JobResult(result, false, JobResult.Usage.NONE));
+    }
+
+    public synchronized void setSucceededWithDetails(JobResult result) {
         if(this.status != JobStatus.RUNNING) {
             throw new IllegalStateException("Job is not in running state cannot be set to succeeded");
         }
         this.status = JobStatus.SUCCEEDED;
-        this.result = result;
+        this.result = result.getAnswer();
+        this.fallback = result.isFallback();
+        this.usage = result.getUsage();
         this.errorMessage = null;
     }
     //running/pending -> failed
@@ -50,6 +58,8 @@ public class JobRecord {
         this.status = JobStatus.FAILED;
         this.errorMessage = errorMessage;
         this.result = null;
+        this.fallback = null;
+        this.usage = null;
     }
  }
 
