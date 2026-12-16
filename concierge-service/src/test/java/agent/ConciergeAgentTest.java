@@ -192,7 +192,7 @@ class ConciergeAgentTest {
     }
 
     @Test
-    void jobWorkerFallsBackWhenStatsApiKeepsFailing() {
+    void jobWorkerContinuesWithLlmWhenStatsApiKeepsFailing() {
         statsStatus = 500;
         ResilienceSupport support = new ResilienceSupport();
         JobRecord job = new JobRecord("job-stats-down");
@@ -201,9 +201,10 @@ class ConciergeAgentTest {
 
         JsonObject result = new Gson().toJsonTree(job).getAsJsonObject();
         assertEquals("SUCCEEDED", result.get("status").getAsString());
-        assertTrue(result.get("fallback").getAsBoolean());
-        assertTrue(result.get("result").getAsString().contains("temporarily unavailable"));
-        assertTrue(statsCalls.size() >= 2, "RetryPolicy should retry HTTP 5xx before falling back");
+        assertFalse(result.get("fallback").getAsBoolean());
+        assertTrue(result.get("result").getAsString().contains("Skiing stats are temporarily unavailable."));
+        assertTrue(statsCalls.size() >= 2, "RetryPolicy should retry HTTP 5xx");
+        assertEquals(1, modelCalls.size(), "Healthy Mock LLM should still be called");
     }
 
     @Test
