@@ -33,3 +33,56 @@ CREATE INDEX IF NOT EXISTS idx_rides_resort_day_skier
 -- query rewrite in SkiTrakDao (hash DISTINCT instead of sort-based COUNT DISTINCT).
 CREATE INDEX IF NOT EXISTS idx_rides_event_ts
   ON lift_rides (event_ts) INCLUDE (skier_id);
+
+-- ===================== A4 optimization: summary tables =====================
+-- Analytics 1 (swipes per minute) and Analytics 2 (top skiers) read these
+-- small tables instead of scanning lift_rides. An AFTER INSERT statement
+-- trigger keeps them up to date inside the consumer's own transaction.
+
+CREATE TABLE IF NOT EXISTS swipes_per_minute (
+  minute TIMESTAMPTZ PRIMARY KEY,
+  swipes BIGINT      NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS skier_totals (
+  skier_id INT    PRIMARY KEY,
+  runs     BIGINT NOT NULL,
+  vertical BIGINT NOT NULL
+);
+
+-- Top-N by vertical becomes an index scan that stops after N rows.
+CREATE INDEX IF NOT EXISTS idx_skier_totals_vertical
+  ON skier_totals (vertical DESC, skier_id);
+
+CREATE OR REPLACE FUNCTION lift_rides_update_totals() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  -- new_rows holds only the rows this statement really inserted:
+  -- duplicates skipped by ON CONFLICT (event_id) DO NOTHING are not in it.
+
+  INSERT INTO swipes_per_minute AS t (minute, swipes)
+  SELECT date_trunc('minute', event_ts), COUNT(*)
+  FROM new_rows
+  GROUP BY 1
+  ORDER BY 1
+  ON CONFLICT (minute) DO UPDATE
+    SET swipes = t.swipes + EXCLUDED.swipes;
+
+  INSERT INTO skier_totals AS t (skier_id, runs, vertical)
+  SELECT skier_id, COUNT(*), SUM(vertical)
+  FROM new_rows
+  GROUP BY skier_id
+  ORDER BY skier_id
+  ON CONFLICT (skier_id) DO UPDATE
+    SET runs     = t.runs     + EXCLUDED.runs,
+        vertical = t.vertical + EXCLUDED.vertical;
+
+  RETURN NULL;   -- return value is ignored for AFTER ... FOR EACH STATEMENT
+END;
+$$;
+
+CREATE OR REPLACE TRIGGER trg_lift_rides_totals
+  AFTER INSERT ON lift_rides
+  REFERENCING NEW TABLE AS new_rows
+  FOR EACH STATEMENT
+  EXECUTE FUNCTION lift_rides_update_totals();

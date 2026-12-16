@@ -58,17 +58,13 @@ public class SkiTrakDao {
           + "FROM (SELECT DISTINCT skier_id FROM lift_rides "
           + "      WHERE event_ts >= ? AND event_ts < ?) window_skiers";
 
-  // ---- Analytics 1: swipes per minute (per second = swipes / 60) ----
+  // ---- Analytics 1: swipes per minute, from the trigger-maintained table ----
   private static final String SWIPES_PER_MINUTE_SQL =
-      "SELECT date_trunc('minute', event_ts) AS minute, COUNT(*) AS swipes "
-          + "FROM lift_rides "
-          + "GROUP BY 1 ORDER BY 1";
+      "SELECT minute, swipes FROM swipes_per_minute ORDER BY minute";
 
-  // ---- Analytics 2: most active skiers, top N by vertical ----
+  // ---- Analytics 2: top N skiers, from the trigger-maintained table ----
   private static final String TOP_SKIERS_SQL =
-      "SELECT skier_id, SUM(vertical) AS vertical, COUNT(*) AS runs "
-          + "FROM lift_rides "
-          + "GROUP BY skier_id "
+      "SELECT skier_id, vertical, runs FROM skier_totals "
           + "ORDER BY vertical DESC, skier_id "
           + "LIMIT ?";
 
