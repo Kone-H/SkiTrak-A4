@@ -167,6 +167,10 @@ class ConciergeAgentTest {
         JobResult result = new ConciergeAgent(baseUrl, baseUrl, retriever)
                 .generateResult("99", "What are the hours at resort 3?");
 
+        JobRecord job = new JobRecord("job-no-rides");
+        job.setRunning();
+        job.setSucceededWithDetails(result);
+        assertFalse(new Gson().toJsonTree(job).getAsJsonObject().has("warnings"));
         assertFalse(result.isFallback());
         assertTrue(result.getAnswer().contains("The resort closes at 4."));
         assertEquals(2, modelCalls.size());
@@ -198,6 +202,7 @@ class ConciergeAgentTest {
         assertEquals("SUCCEEDED", result.get("status").getAsString());
         assertTrue(result.get("fallback").getAsBoolean());
         assertEquals("LLM_TIMEOUT", result.get("fallbackReason").getAsString());
+        assertFalse(result.has("warnings"));
         assertTrue(result.get("result").getAsString().contains("3 runs"));
         assertEquals(1, modelCalls.size(), "The model request reached the server");
     }
@@ -224,8 +229,43 @@ class ConciergeAgentTest {
         assertEquals("SUCCEEDED", result.get("status").getAsString());
         assertFalse(result.get("fallback").getAsBoolean());
         assertFalse(result.has("fallbackReason"));
+        assertEquals(JsonParser.parseString("[\"STATS_UNAVAILABLE\"]"), result.getAsJsonArray("warnings"));
         assertTrue(result.get("result").getAsString().contains("Skiing stats are temporarily unavailable."));
         assertTrue(statsCalls.size() >= 2, "RetryPolicy should retry HTTP 5xx");
+        assertEquals(1, modelCalls.size(), "Healthy Mock LLM should still be called");
+    }
+
+    @Test
+    void statsFailureAndModelTimeoutReportBothWarningAndFallbackReason() {
+        statsStatus = 500;
+        blockedModelResponse = new CountDownLatch(1);
+        JobRecord job = new JobRecord("job-stats-down-and-model-timeout");
+        new JobRunnable(job, "77", "How did I do?", agent()).run();
+
+        JsonObject result = new Gson().toJsonTree(job).getAsJsonObject();
+        assertEquals("SUCCEEDED", result.get("status").getAsString());
+        assertTrue(result.get("fallback").getAsBoolean());
+        assertEquals("LLM_TIMEOUT", result.get("fallbackReason").getAsString());
+        assertEquals(JsonParser.parseString("[\"STATS_UNAVAILABLE\"]"), result.getAsJsonArray("warnings"));
+        assertTrue(result.get("result").getAsString().contains("Skiing stats are temporarily unavailable."));
+        assertEquals(1, modelCalls.size(), "The model request reached the server");
+    }
+
+    @Test
+    void openStatsCircuitAddsWarningWithoutSkippingModel() {
+        CircuitBreaker statsBreaker = new CircuitBreaker(1, 60_000);
+        statsBreaker.recordFailure();
+        ResilienceSupport support = new ResilienceSupport(
+                new CircuitBreaker(1, 60_000), statsBreaker, new Fallback(), new RetryPolicy(2, 200));
+        ConciergeAgent agent = new ConciergeAgent(baseUrl, baseUrl, null, support);
+        JobRecord job = new JobRecord("job-stats-circuit-open");
+        new JobRunnable(job, "77", "How did I do?", agent, support).run();
+
+        JsonObject result = new Gson().toJsonTree(job).getAsJsonObject();
+        assertFalse(result.get("fallback").getAsBoolean());
+        assertFalse(result.has("fallbackReason"));
+        assertEquals(JsonParser.parseString("[\"STATS_UNAVAILABLE\"]"), result.getAsJsonArray("warnings"));
+        assertTrue(statsCalls.isEmpty(), "Open Stats circuit skips the Stats API");
         assertEquals(1, modelCalls.size(), "Healthy Mock LLM should still be called");
     }
 
