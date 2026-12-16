@@ -2,6 +2,8 @@ package async;
 import agent.ConciergeAgent;
 import agent.ResortInfoRetriever;
 import com.google.gson.Gson;
+import metrics.ConciergeMetrics;
+import metrics.MetricsServlet;
 import resilience.ResilienceSupport;
 import java.io.IOException;
 import java.util.LinkedHashMap;
@@ -24,7 +26,9 @@ GET   →  { "status": "SUCCEEDED", "result": "..." }  // done or error -- query
 */
 
 //path with /jobs/ will be handled by this servlet
-@WebServlet("/jobs/*")
+// Member 4: loadOnStartup = 1 builds the worker pool when the app deploys, so the recap
+// and metrics servlets (loadOnStartup 2 and 3) can find the shared objects below.
+@WebServlet(urlPatterns = "/jobs/*", loadOnStartup = 1)
 public class JobStatusAPI extends HttpServlet{
     private Gson gson = new Gson();
     private JobStore store;
@@ -37,7 +41,12 @@ public class JobStatusAPI extends HttpServlet{
         ResortInfoRetriever retriever = (ResortInfoRetriever) getServletContext()
                 .getAttribute(ResortInfoRetriever.CONTEXT_ATTRIBUTE);
         AsyncJobProcess.Agent agent = new ConciergeAgent(retriever, resilience);
-        this.jobProcessor = new AsyncJobProcess(this.store, agent, resilience);
+        // Member 4 (metrics): one recorder for concierge jobs, shared through the servlet context.
+        ConciergeMetrics metrics = new ConciergeMetrics();
+        this.jobProcessor = new AsyncJobProcess(this.store, agent, resilience, metrics);
+        getServletContext().setAttribute(MetricsServlet.METRICS_ATTRIBUTE, metrics);
+        getServletContext().setAttribute(MetricsServlet.PROCESSOR_ATTRIBUTE, jobProcessor);
+        getServletContext().setAttribute(MetricsServlet.RESILIENCE_ATTRIBUTE, resilience);
     }
 
     @Override
