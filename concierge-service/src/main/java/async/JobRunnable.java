@@ -37,11 +37,12 @@ public class JobRunnable implements Runnable {
         } catch (IllegalArgumentException e) {
             job.setFailed(e.getMessage());
         } catch (IOException | TimeoutException e) {
-            // Downstream timeout / 5xx after retries: complete with Rui's fallback
-            // instead of marking the job FAILED.
-            resilience.circuitBreaker().recordFailure();
+            // Stats API (or other SkiTrak IO) failed after retries. Do not count this
+            // against the LLM breaker — that only records model.ask failures.
+            resilience.statsCircuitBreaker().recordFailure();
             job.setSucceededWithDetails(new JobResult(
-                    resilience.fallback().FallbackAnswer(""), true, JobResult.Usage.NONE));
+                    resilience.fallback().FallbackAnswer("Skiing stats are temporarily unavailable."),
+                    true, JobResult.Usage.NONE));
         } catch (Exception e) {
             job.setFailed(e.getMessage());
         }

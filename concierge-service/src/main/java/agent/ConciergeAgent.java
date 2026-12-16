@@ -39,13 +39,15 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
             "(?i)(?:\\bresort(?:\\s*id)?|雪场)\\s*[:#=：]?\\s*(\\d+)");
     private static final Pattern DAY_ID = Pattern.compile(
             "(?i)(?:\\bday(?:\\s*id)?\\s*[:#=：]?\\s*|第\\s*(?=\\d+\\s*天))(\\d+)");
+    private static final String STATS_UNAVAILABLE = "Skiing stats are temporarily unavailable.";
 
     private final URI skiTrakBaseUrl;
     private final ResortInfoRetriever retriever;
     private final Gson gson = new Gson();
     private final DownstreamHttp http;
     private final MockLlmClient model;
-    private final CircuitBreaker circuitBreaker;
+    private final CircuitBreaker llmCircuitBreaker;
+    private final CircuitBreaker statsCircuitBreaker;
     private final Fallback fallback;
 
     public ConciergeAgent() {
@@ -76,7 +78,8 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
         this.skiTrakBaseUrl = skiTrakBaseUrl;
         this.retriever = retriever;
         this.http = new DownstreamHttp(support.retryPolicy());
-        this.circuitBreaker = support.circuitBreaker();
+        this.llmCircuitBreaker = support.llmCircuitBreaker();
+        this.statsCircuitBreaker = support.statsCircuitBreaker();
         this.fallback = support.fallback();
         this.model = new MockLlmClient(mockLlmBaseUrl, http);
     }
@@ -95,14 +98,26 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
             throw new IllegalArgumentException("question must contain 1 to " + MAX_QUESTION_CHARS + " characters");
         }
         int id = positiveId(skierId, "skierId");
-        SkierStats stats = fetchStats(id, deadline);
-        if (stats == null) {
-            stats = SkierStats.empty(id);
+        boolean statsDegraded = false;
+        SkierStats stats = SkierStats.empty(id);
+        if (!statsCircuitBreaker.allowRequest()) {
+            statsDegraded = true;
+        } else {
+            try {
+                SkierStats fetched = fetchStats(id, deadline);
+                statsCircuitBreaker.recordSuccess();
+                if (fetched != null) {
+                    stats = fetched;
+                }
+            } catch (IOException | TimeoutException e) {
+                statsCircuitBreaker.recordFailure();
+                statsDegraded = true;
+            }
         }
         boolean wantsLeaderboard = LEADERBOARD_QUESTION.matcher(question).find();
         boolean wantsResortInfo = RESORT_QUESTION.matcher(question).find();
-        RequestContext context = new RequestContext(stats, question, deadline);
-        if (stats.perResortDay.isEmpty() && (!wantsResortInfo || retriever == null)) {
+        RequestContext context = new RequestContext(stats, question, deadline, statsDegraded);
+        if (!statsDegraded && stats.perResortDay.isEmpty() && (!wantsResortInfo || retriever == null)) {
             return new JobResult(context.facts(), false, Usage.NONE);
         }
         if (wantsLeaderboard) {
@@ -111,7 +126,7 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
         if (wantsResortInfo) {
             context.resortInfo();
         }
-        if (!circuitBreaker.allowRequest()) {
+        if (!llmCircuitBreaker.allowRequest()) {
             return new JobResult(fallback.FallbackAnswer(context.facts()), true, Usage.NONE);
         }
 
@@ -132,10 +147,10 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
 
         MockLlmClient.Answer answer = model.ask(question, context.facts(), offeredTools, context::run, deadline);
         if (answer.text == null) {
-            circuitBreaker.recordFailure();
+            llmCircuitBreaker.recordFailure();
             return new JobResult(fallback.FallbackAnswer(context.facts()), true, answer.usage);
         }
-        circuitBreaker.recordSuccess();
+        llmCircuitBreaker.recordSuccess();
         return new JobResult(answer.text + "\n\n" + context.facts(), false, answer.usage);
     }
 
@@ -294,11 +309,11 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
         private String leaderboard;
         private String resortInfo;
 
-        RequestContext(SkierStats stats, String question, long deadline) {
+        RequestContext(SkierStats stats, String question, long deadline, boolean statsDegraded) {
             this.stats = stats;
             this.question = question;
             this.deadline = deadline;
-            this.summary = summarizeStats(stats);
+            this.summary = statsDegraded ? STATS_UNAVAILABLE : summarizeStats(stats);
         }
 
         String leaderboard() throws InterruptedException {
