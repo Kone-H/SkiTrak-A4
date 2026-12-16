@@ -69,7 +69,13 @@ final class DownstreamHttp {
 
     static void requireSuccess(HttpResponse<?> response, String service) throws IOException {
         if (response.statusCode() != 200) {
-            throw new IOException(service + " returned HTTP " + response.statusCode());
+            throw new HttpStatusException(service, response.statusCode());
+        }
+    }
+
+    static final class HttpStatusException extends IOException {
+        HttpStatusException(String service, int statusCode) {
+            super(service + " returned HTTP " + statusCode);
         }
     }
 

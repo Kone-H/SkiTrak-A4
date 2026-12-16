@@ -8,6 +8,7 @@ public class JobRecord {
     private String result;
     private String errorMessage;
     private Boolean fallback;
+    private JobResult.FallbackReason fallbackReason;
     private JobResult.Usage usage;
     //constructor: initialize jobId. status must be PENDING, so no need to set here
     public JobRecord(String jobId) {
@@ -50,6 +51,7 @@ public class JobRecord {
         this.status = JobStatus.SUCCEEDED;
         this.result = result.getAnswer();
         this.fallback = result.isFallback();
+        this.fallbackReason = result.getFallbackReason();
         this.usage = result.getUsage();
         this.errorMessage = null;
     }
@@ -59,6 +61,7 @@ public class JobRecord {
         this.errorMessage = errorMessage;
         this.result = null;
         this.fallback = null;
+        this.fallbackReason = null;
         this.usage = null;
     }
  }

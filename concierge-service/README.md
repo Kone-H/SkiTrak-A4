@@ -11,9 +11,17 @@ Start the course Mock LLM from `tools/mock-llm/`. Setting `MOCK_LLM_TOOL_CALL_RA
 
 Submit `{"skierId":"77","question":"What is my rank?"}` to `POST /concierge/jobs` and poll `GET /concierge/jobs/{jobId}`. For a successful job, `result` is the answer text. `fallback` marks an answer served after bypassing or failing a model call. `usage` sums `promptTokens`, `completionTokens`, `totalTokens`, and `estimatedCostUsd` across model responses that supplied usage. `responsesWithUsage` counts those responses. Timed-out requests may have provider-side cost that the client cannot observe.
 
+The optional `fallbackReason` field is returned for these model fallbacks.
+
+- `LLM_CIRCUIT_OPEN` means the circuit breaker skipped the model call.
+- `LLM_TIMEOUT` means the model operation exceeded its time limit.
+- `LLM_HTTP_ERROR` means the model returned an unsuccessful HTTP status after applying the retry policy.
+
+The field is omitted for successful model answers and other fallback cases. A Stats API failure with a successful model answer still returns `fallback: false` and a notice in the answer.
+
 Each worker starts a 10-second budget when it begins answering. Individual A3 calls have a 2-second timeout and each model call has a 2.5-second timeout. Retries and the final generation share the worker budget.
 
-The servlet constructs one `ResilienceSupport` (circuit breaker, retry policy, fallback) and shares it between `AsyncJobProcess` / `JobRunnable` and `ConciergeAgent`. HTTP 429 and 5xx calls retry through `RetryPolicy`. If the model is skipped because the breaker is open, or a downstream call still fails after retries, the job finishes as `SUCCEEDED` with `fallback=true` instead of `FAILED`. Validation errors still fail the job.
+The servlet shares one `ResilienceSupport` between the worker and the Agent. It holds separate circuit breakers for the Stats API and Mock LLM. HTTP 429 and 5xx calls retry through `RetryPolicy`. When the model fails or its breaker skips the call, the job finishes as `SUCCEEDED` with `fallback=true` and the available facts. Validation errors still fail the job.
 
 ## Team integration
 

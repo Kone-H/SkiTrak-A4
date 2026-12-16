@@ -6,11 +6,17 @@ public final class JobResult {
     private final String answer;
     private final boolean fallback;
     private final Usage usage;
+    private final FallbackReason fallbackReason;
 
     public JobResult(String answer, boolean fallback, Usage usage) {
+        this(answer, fallback, usage, null);
+    }
+
+    public JobResult(String answer, boolean fallback, Usage usage, FallbackReason fallbackReason) {
         this.answer = answer;
         this.fallback = fallback;
         this.usage = usage;
+        this.fallbackReason = fallback ? fallbackReason : null;
     }
 
     public String getAnswer() {
@@ -23,6 +29,16 @@ public final class JobResult {
 
     public Usage getUsage() {
         return usage;
+    }
+
+    public FallbackReason getFallbackReason() {
+        return fallbackReason;
+    }
+
+    public enum FallbackReason {
+        LLM_CIRCUIT_OPEN,
+        LLM_TIMEOUT,
+        LLM_HTTP_ERROR
     }
 
     public static final class Usage {

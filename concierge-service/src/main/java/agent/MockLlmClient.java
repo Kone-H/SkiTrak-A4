@@ -1,5 +1,6 @@
 package agent;
 
+import async.JobResult.FallbackReason;
 import async.JobResult.Usage;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -69,12 +71,19 @@ final class MockLlmClient {
             }
             if (answer.content != null && !answer.content.isBlank()
                     && (answer.toolCalls == null || answer.toolCalls.isEmpty())) {
-                return new Answer(answer.content, usage);
+                return new Answer(answer.content, usage, null);
             }
-        } catch (IOException | TimeoutException | JsonParseException e) {
-            // The agent can still serve the facts gathered before the model failed.
+        } catch (TimeoutException e) {
+            return new Answer(null, usage, FallbackReason.LLM_TIMEOUT);
+        } catch (DownstreamHttp.HttpStatusException e) {
+            return new Answer(null, usage, FallbackReason.LLM_HTTP_ERROR);
+        } catch (IOException | JsonParseException e) {
+            // The HTTP client wraps connection timeouts as an IOException cause.
+            if (e.getCause() instanceof HttpTimeoutException) {
+                return new Answer(null, usage, FallbackReason.LLM_TIMEOUT);
+            }
         }
-        return new Answer(null, usage);
+        return new Answer(null, usage, null);
     }
 
     private void appendToolResults(List<JsonObject> messages, Message answer, List<String> offeredTools, Tools tools)
@@ -146,10 +155,12 @@ final class MockLlmClient {
     static final class Answer {
         final String text;
         final Usage usage;
+        final FallbackReason fallbackReason;
 
-        Answer(String text, Usage usage) {
+        Answer(String text, Usage usage, FallbackReason fallbackReason) {
             this.text = text;
             this.usage = usage;
+            this.fallbackReason = fallbackReason;
         }
     }
 
