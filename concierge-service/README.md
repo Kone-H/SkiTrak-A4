@@ -17,7 +17,9 @@ The optional `fallbackReason` field is returned for these model fallbacks.
 - `LLM_TIMEOUT` means the model operation exceeded its time limit.
 - `LLM_HTTP_ERROR` means the model returned an unsuccessful HTTP status after applying the retry policy.
 
-The field is omitted for successful model answers and other fallback cases. A Stats API failure with a successful model answer still returns `fallback: false` and a notice in the answer.
+The field is omitted for successful model answers and other fallback cases.
+
+The optional `warnings` array contains `STATS_UNAVAILABLE` when the Agent could not fetch skiing statistics or skipped the Stats API because its circuit breaker was open. A successful Stats lookup with no ride records leaves the field absent. If the model still answers, the job returns `fallback: false` and includes the stats notice in `result`. If the model also times out, the job can return both `warnings: ["STATS_UNAVAILABLE"]` and `fallbackReason: "LLM_TIMEOUT"`.
 
 Each worker starts a 10-second budget when it begins answering. Individual A3 calls have a 2-second timeout and each model call has a 2.5-second timeout. Retries and the final generation share the worker budget.
 

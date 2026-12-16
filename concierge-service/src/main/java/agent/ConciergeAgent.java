@@ -4,6 +4,7 @@ import async.AsyncJobProcess;
 import async.JobResult;
 import async.JobResult.FallbackReason;
 import async.JobResult.Usage;
+import async.JobResult.Warning;
 import com.google.gson.Gson;
 import com.google.gson.JsonParseException;
 import com.google.gson.annotations.SerializedName;
@@ -127,9 +128,10 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
         if (wantsResortInfo) {
             context.resortInfo();
         }
+        List<Warning> warnings = statsDegraded ? List.of(Warning.STATS_UNAVAILABLE) : List.of();
         if (!llmCircuitBreaker.allowRequest()) {
             return new JobResult(fallback.FallbackAnswer(context.facts()), true, Usage.NONE,
-                    FallbackReason.LLM_CIRCUIT_OPEN);
+                    FallbackReason.LLM_CIRCUIT_OPEN, warnings);
         }
 
         List<String> offeredTools = new ArrayList<>();
@@ -150,10 +152,11 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
         MockLlmClient.Answer answer = model.ask(question, context.facts(), offeredTools, context::run, deadline);
         if (answer.text == null) {
             llmCircuitBreaker.recordFailure();
-            return new JobResult(fallback.FallbackAnswer(context.facts()), true, answer.usage, answer.fallbackReason);
+            return new JobResult(fallback.FallbackAnswer(context.facts()), true, answer.usage,
+                    answer.fallbackReason, warnings);
         }
         llmCircuitBreaker.recordSuccess();
-        return new JobResult(answer.text + "\n\n" + context.facts(), false, answer.usage);
+        return new JobResult(answer.text + "\n\n" + context.facts(), false, answer.usage, null, warnings);
     }
 
     private static int positiveId(String value, String name) {
