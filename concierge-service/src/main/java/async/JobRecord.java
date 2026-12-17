@@ -1,5 +1,7 @@
 package async;
 
+import java.util.List;
+
 /* One job: jobId,status, and its result or error message. */
 /*lifecycle: PENDING → RUNNING → SUCCEEDED/FAILED  && PENDING → FAILED */
 public class JobRecord {
@@ -8,6 +10,8 @@ public class JobRecord {
     private String result;
     private String errorMessage;
     private Boolean fallback;
+    private JobResult.FallbackReason fallbackReason;
+    private List<JobResult.Warning> warnings;
     private JobResult.Usage usage;
     //constructor: initialize jobId. status must be PENDING, so no need to set here
     public JobRecord(String jobId) {
@@ -50,6 +54,9 @@ public class JobRecord {
         this.status = JobStatus.SUCCEEDED;
         this.result = result.getAnswer();
         this.fallback = result.isFallback();
+        this.fallbackReason = result.getFallbackReason();
+        List<JobResult.Warning> resultWarnings = result.getWarnings();
+        this.warnings = resultWarnings.isEmpty() ? null : resultWarnings;
         this.usage = result.getUsage();
         this.errorMessage = null;
     }
@@ -59,6 +66,8 @@ public class JobRecord {
         this.errorMessage = errorMessage;
         this.result = null;
         this.fallback = null;
+        this.fallbackReason = null;
+        this.warnings = null;
         this.usage = null;
     }
  }
