@@ -56,3 +56,7 @@ The scripts still default to the original owner's AWS lab. **Change them before 
 1. `git checkout -b <your-name>/<feature>` (don't push to `main` directly).
 2. Commit small and push your branch, then open a PR and get one teammate to review it.
 3. Put new A4 results under `load-tests/a4-results/<experiment>/`, so the A3 numbers in `a3-results/` stay untouched for the before/after comparison.
+
+## Part B experiments
+
+[Agent measurements and reproduction steps](load-tests/concierge/README.md) · [AI usage](AI_USAGE.md)

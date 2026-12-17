@@ -1,0 +1,170 @@
+[
+  {
+    "id": "r3-lift-5",
+    "resortId": 3,
+    "type": "lift",
+    "title": "Lift 5 - Summit Express (resort 3)",
+    "text": "High-speed quad to the summit with 383 vertical feet per ride, the most of any lift at resort 3. About 7 minutes per ride. Serves Ridgeline (black), Glacier Bowl (black) and Upper Cruiser (blue).",
+    "keywords": ["summit", "express", "quad", "fast", "fastest", "vertical", "advanced", "laps"]
+  },
+  {
+    "id": "r3-lift-9",
+    "resortId": 3,
+    "type": "lift",
+    "title": "Lift 9 - Eagle Double (resort 3)",
+    "text": "Slow fixed-grip double chair with 288 vertical feet per ride, about 10 minutes per ride. Only lift to Eagle Chute (double black). Usually has no line.",
+    "keywords": ["eagle", "double", "chair", "expert", "steep", "quiet", "short", "line"]
+  },
+  {
+    "id": "r3-lift-12",
+    "resortId": 3,
+    "type": "lift",
+    "title": "Lift 12 - Meadow Quad (resort 3)",
+    "text": "Quad chair with 214 vertical feet per ride, about 6 minutes per ride. Serves Sunny Side (green) and Lower Cruiser (blue). Runs for night skiing on Friday and Saturday.",
+    "keywords": ["meadow", "quad", "beginner", "intermediate", "easy", "night", "family"]
+  },
+  {
+    "id": "r3-lift-18",
+    "resortId": 3,
+    "type": "lift",
+    "title": "Lift 18 - Glades Triple (resort 3)",
+    "text": "Triple chair with 336 vertical feet per ride, about 8 minutes per ride. Serves Aspen Glades (black) and Hidden Trees (blue). Lines are short except on powder mornings.",
+    "keywords": ["glades", "glade", "triple", "trees", "tree", "powder", "short", "line"]
+  },
+  {
+    "id": "r3-lift-1",
+    "resortId": 3,
+    "type": "lift",
+    "title": "Lift 1 - Bunny Chair (resort 3)",
+    "text": "Slow beginner chair with 167 vertical feet per ride, beside the ski school. Serves the green learning area only.",
+    "keywords": ["bunny", "beginner", "learn", "lesson", "school", "kids", "easy"]
+  },
+  {
+    "id": "r3-trail-ridgeline",
+    "resortId": 3,
+    "type": "trail",
+    "title": "Ridgeline trail (resort 3)",
+    "text": "Black diamond. Steep groomed run from the top of Lift 5 (Summit Express). Firm in the afternoon.",
+    "keywords": ["black", "diamond", "steep", "groomed", "advanced", "ridgeline"]
+  },
+  {
+    "id": "r3-trail-glacier-bowl",
+    "resortId": 3,
+    "type": "trail",
+    "title": "Glacier Bowl trail (resort 3)",
+    "text": "Black diamond. Wide ungroomed bowl from Lift 5 (Summit Express). Best right after fresh snow.",
+    "keywords": ["black", "diamond", "bowl", "powder", "ungroomed", "advanced", "glacier"]
+  },
+  {
+    "id": "r3-trail-upper-cruiser",
+    "resortId": 3,
+    "type": "trail",
+    "title": "Upper Cruiser trail (resort 3)",
+    "text": "Blue square. Long groomed cruiser from Lift 5 (Summit Express) back to its base, so you can lap it without a traverse.",
+    "keywords": ["blue", "square", "intermediate", "groomed", "cruiser", "laps", "vertical"]
+  },
+  {
+    "id": "r3-trail-sunny-side",
+    "resortId": 3,
+    "type": "trail",
+    "title": "Sunny Side trail (resort 3)",
+    "text": "Green circle. Gentle, wide run served by Lift 12 (Meadow Quad). Good first run of the day.",
+    "keywords": ["green", "circle", "beginner", "easy", "gentle", "sunny"]
+  },
+  {
+    "id": "r3-trail-aspen-glades",
+    "resortId": 3,
+    "type": "trail",
+    "title": "Aspen Glades trail (resort 3)",
+    "text": "Black diamond tree run served by Lift 18 (Glades Triple). Holds soft snow days after a storm.",
+    "keywords": ["black", "diamond", "trees", "tree", "glades", "glade", "powder", "aspen"]
+  },
+  {
+    "id": "r3-trail-eagle-chute",
+    "resortId": 3,
+    "type": "trail",
+    "title": "Eagle Chute trail (resort 3)",
+    "text": "Double black diamond, experts only. Narrow chute served only by Lift 9 (Eagle Double). Closed in high wind.",
+    "keywords": ["double", "black", "diamond", "expert", "chute", "steep", "eagle"]
+  },
+  {
+    "id": "r3-hours",
+    "resortId": 3,
+    "type": "hours",
+    "title": "Lift hours (resort 3)",
+    "text": "Lifts run daily from 8:30 am to 4:00 pm. Last chair on Lift 5 (Summit Express) is 3:45 pm. Night skiing on Lift 12 until 8:00 pm on Friday and Saturday.",
+    "keywords": ["open", "opening", "close", "closing", "time", "schedule", "when", "night", "last", "chair"]
+  },
+  {
+    "id": "r3-tip-vertical",
+    "resortId": 3,
+    "type": "tip",
+    "title": "Gaining vertical fast (resort 3)",
+    "text": "The quickest way to add vertical at resort 3 is to lap Lift 5 (Summit Express) on Upper Cruiser: 383 feet in about 9 minutes per lap. Lift 18 is the backup when Lift 5 has a line.",
+    "keywords": ["vertical", "beat", "friend", "catch", "rank", "leaderboard", "more", "maximize", "next", "fastest"]
+  },
+  {
+    "id": "r1-lift-3",
+    "resortId": 1,
+    "type": "lift",
+    "title": "Lift 3 - Timberline Quad (resort 1)",
+    "text": "Quad chair with 344 vertical feet per ride, the most at resort 1. Serves Timber Run (blue) and North Face (black).",
+    "keywords": ["timberline", "quad", "vertical", "advanced"]
+  },
+  {
+    "id": "r1-lift-7",
+    "resortId": 1,
+    "type": "lift",
+    "title": "Lift 7 - Hollow Double (resort 1)",
+    "text": "Beginner double chair with 104 vertical feet per ride. Serves the green learning slope.",
+    "keywords": ["hollow", "double", "beginner", "easy", "learn"]
+  },
+  {
+    "id": "r1-trail-timber-run",
+    "resortId": 1,
+    "type": "trail",
+    "title": "Timber Run trail (resort 1)",
+    "text": "Blue square. Rolling groomed run from Lift 3 (Timberline Quad).",
+    "keywords": ["blue", "square", "intermediate", "groomed", "timber"]
+  },
+  {
+    "id": "r1-hours",
+    "resortId": 1,
+    "type": "hours",
+    "title": "Lift hours (resort 1)",
+    "text": "Lifts run from 9:00 am to 4:30 pm. Closed on Tuesdays early in the season. No night skiing.",
+    "keywords": ["open", "opening", "close", "closing", "time", "schedule", "when", "tuesday"]
+  },
+  {
+    "id": "shared-difficulty",
+    "resortId": null,
+    "type": "trail",
+    "title": "Trail difficulty ratings (all resorts)",
+    "text": "Green circle = easiest. Blue square = intermediate. Black diamond = advanced. Double black diamond = experts only.",
+    "keywords": ["green", "blue", "black", "double", "circle", "square", "diamond", "rating", "difficulty", "mean"]
+  },
+  {
+    "id": "shared-lift-lines",
+    "resortId": null,
+    "type": "lift",
+    "title": "Lift lines (all resorts)",
+    "text": "Lines are shortest before 10:00 am and after 2:30 pm. They peak from 10:30 am to 1:00 pm and on weekends.",
+    "keywords": ["line", "wait", "busy", "crowd", "queue", "best", "when"]
+  },
+  {
+    "id": "shared-wind-holds",
+    "resortId": null,
+    "type": "hours",
+    "title": "Wind holds and closures (all resorts)",
+    "text": "In high wind, upper lifts and exposed trails close first and may reopen later the same day. Lower lifts usually stay open.",
+    "keywords": ["closed", "close", "closure", "wind", "hold", "weather", "storm", "reopen"]
+  },
+  {
+    "id": "shared-vertical",
+    "resortId": null,
+    "type": "tip",
+    "title": "How vertical is counted (all resorts)",
+    "text": "SkiTrak adds the lift's vertical rise each time you ride it. Riding a taller lift more times raises your vertical and your leaderboard rank.",
+    "keywords": ["vertical", "count", "counted", "stats", "rank", "leaderboard", "feet"]
+  }
+]

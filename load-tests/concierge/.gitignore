@@ -1,0 +1,8 @@
+/results/
+/skiers.csv
+/jmeter/results/
+/jmeter/concierge_questions.csv
+*.log
+*.jtl
+/charts-aws/
+/charts-aws-overload/

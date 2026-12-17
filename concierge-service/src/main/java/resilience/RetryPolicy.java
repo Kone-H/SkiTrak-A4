@@ -6,6 +6,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 /*Retry policy: retry when:
 1. retry count < maxRetries
 2. HTTP 429 too many requests, server rate limit -- retry-after
@@ -14,6 +15,9 @@ import java.util.concurrent.TimeUnit;
 public class RetryPolicy {
     private int maxRetries;
     private long retryDelayMs;
+    // Member 4 (metrics): downstream responses seen, counted before the retry decision.
+    private final AtomicLong rateLimitedResponses = new AtomicLong();
+    private final AtomicLong serverErrorResponses = new AtomicLong();
 
     public RetryPolicy(int maxRetries, long retryDelayMs) {
         this.maxRetries = maxRetries;
@@ -21,6 +25,11 @@ public class RetryPolicy {
     }
 
     public boolean shouldRetry(int retryCount, int statusCode) {
+        if (statusCode == 429) {
+            rateLimitedResponses.incrementAndGet();
+        } else if (statusCode >= 500 && statusCode < 600) {
+            serverErrorResponses.incrementAndGet();
+        }
         if(retryCount >= maxRetries) {
             return false;
         }
@@ -55,6 +64,22 @@ public class RetryPolicy {
         //5xx errors, exponential backoff
         long delay = (long) (retryDelayMs * Math.pow(2, hasRetryCount));
         return delay;
+    }
+
+    // Member 4 (metrics) getters
+    /** HTTP 429 responses from any downstream call (Mock LLM or SkiTrak APIs). */
+    public long getRateLimitedResponses() {
+        return rateLimitedResponses.get();
+    }
+
+    /** HTTP 5xx responses from any downstream call. */
+    public long getServerErrorResponses() {
+        return serverErrorResponses.get();
+    }
+
+    public void resetCounters() {
+        rateLimitedResponses.set(0);
+        serverErrorResponses.set(0);
     }
 
 }
