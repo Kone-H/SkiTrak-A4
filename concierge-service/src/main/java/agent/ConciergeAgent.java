@@ -33,14 +33,18 @@ public final class ConciergeAgent implements AsyncJobProcess.Agent {
     private static final int MAX_QUESTION_CHARS = 4000;
     private static final int RESORT_FACT_LIMIT = 3;
     private static final int MAX_RESORT_FACT_CHARS = 500;
+    // Chinese terms for standings, ranking, "what place" and position.
     private static final Pattern LEADERBOARD_QUESTION = Pattern.compile(
-            "(?i)\\b(?:leaderboard|rank|ranked|ranking|standing)\\b|排行|排名|第几|名次");
+            "(?i)\\b(?:leaderboard|rank|ranked|ranking|standing)\\b|\u6392\u884C|\u6392\u540D|\u7B2C\u51E0|\u540D\u6B21");
+    // Chinese terms for trails, lifts, operating hours, open and closed.
     private static final Pattern RESORT_QUESTION = Pattern.compile(
-            "(?i)\\b(?:lifts?|trails?|hours|open|closed)\\b|雪道|缆车|营业|开放|关闭");
+            "(?i)\\b(?:lifts?|trails?|hours|open|closed)\\b|\u96EA\u9053|\u7F06\u8F66|\u8425\u4E1A|\u5F00\u653E|\u5173\u95ED");
+    // The Chinese label means "ski resort". Both ID patterns accept a full-width colon.
     private static final Pattern RESORT_ID = Pattern.compile(
-            "(?i)(?:\\bresort(?:\\s*id)?|雪场)\\s*[:#=：]?\\s*(\\d+)");
+            "(?i)(?:\\bresort(?:\\s*id)?|\u96EA\u573A)\\s*[:#=\uFF1A]?\\s*(\\d+)");
+    // In Chinese, the day number appears between the ordinal prefix and the word for "day".
     private static final Pattern DAY_ID = Pattern.compile(
-            "(?i)(?:\\bday(?:\\s*id)?\\s*[:#=：]?\\s*|第\\s*(?=\\d+\\s*天))(\\d+)");
+            "(?i)(?:\\bday(?:\\s*id)?\\s*[:#=\uFF1A]?\\s*|\u7B2C\\s*(?=\\d+\\s*\u5929))(\\d+)");
     private static final String STATS_UNAVAILABLE = "Skiing stats are temporarily unavailable.";
 
     private final URI skiTrakBaseUrl;
