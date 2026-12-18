@@ -1,0 +1,2204 @@
+{\rtf1\ansi\ansicpg1252\cocoartf2870
+\cocoatextscaling0\cocoaplatform0{\fonttbl\f0\fswiss\fcharset0 Helvetica;}
+{\colortbl;\red255\green255\blue255;}
+{\*\expandedcolortbl;;}
+\margl1440\margr1440\vieww11520\viewh8400\viewkind0
+\pard\tx720\tx1440\tx2160\tx2880\tx3600\tx4320\tx5040\tx5760\tx6480\tx7200\tx7920\tx8640\pardirnatural\partightenfactor0
+
+\f0\fs24 \cf0 # Async agent service workflow\
+\
+## User\
+\
+please give me some suggestion\uc0\u65306 i need to write an async agent service ( queue, workers, pool). i think this is similar to rabbitMQ, submit job to MQ--downstream workers execute job -- update and save result. (and i don't care how it process, just the work flow). desipte these above, what's the difference bewteen agent req and client req, like swipe in skitrak.\
+\
+## Assistant\
+\
+Exploring your codebase for async agent patterns and how agent vs client requests are distinguished (e.g. SkiTrak).\
+\
+### Tool Glob File Search\
+\
+```\
+\{"targetDirectory":"/Users/danieltu/Developer/agent","globPattern":"**/*queue*"\}\
+```\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"agent.*req|client.*req|skitrak|ski.?trak","outputMode":"content","caseInsensitive":true,"headLimit":40,"multiline":false,"offset":0\}\
+```\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"worker|job.*queue|message.*queue","outputMode":"content","caseInsensitive":true,"headLimit":30,"multiline":false,"offset":0\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/.cursor/skills-cursor/sdk/SKILL.md","limit":120\}\
+```\
+\
+### Tool Glob File Search\
+\
+```\
+\{"targetDirectory":"/Users/danieltu/Developer/agent","globPattern":"**/*"\}\
+```\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"agent.*request|client.*request","path":"/Users/danieltu/.cursor/projects/Users-danieltu-Developer-agent/agent-transcripts","outputMode":"content","caseInsensitive":true,"headLimit":20,"multiline":false,"offset":0\}\
+```\
+\
+### Tool Web Search\
+\
+```\
+\{"searchTerm":"SkiTrak agent request client request"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/pom.xml"\}\
+```\
+\
+## Assistant\
+\
+Your mental model\'97submit \uc0\u8594  queue \u8594  workers \u8594  persist result\'97is right. An async **agent service** uses the same spine as RabbitMQ; what changes is mostly **what rides on the wire**, **how long work runs**, and **how the client learns progress**. (If \'93SkiTrak\'94 is an internal system name, the split below is the usual pattern; say what product you mean if you want it mapped literally.)\
+\
+## MQ workflow vs agent service\
+\
+| Layer | Classic MQ (RabbitMQ) | Async agent service |\
+|--------|------------------------|----------------------|\
+| **Unit of work** | Small message, idempotent handler | Long **run** (minutes+), many internal steps |\
+| **Result** | Often none or a reply queue | **Artifacts**: text stream, files, tool outputs, final status |\
+| **Client coupling** | Often fire-and-forget or RPC over two queues | **Decoupled submit** + **poll / SSE / WebSocket** |\
+| **State** | Usually stateless consumer | **Run state machine**: queued \uc0\u8594  running \u8594  succeeded/failed/cancelled |\
+| **Retries** | Requeue + DLQ | Same + **checkpoints**, resume, dedupe by `idempotency_key` |\
+\
+You still want: **producer \uc0\u8594  broker/queue \u8594  workers (pool) \u8594  durable store**. The agent layer adds an **orchestrator** (or fat workers) that understand runs, cancellation, and streaming\'97not only \'93consume one JSON blob and exit.\'94\
+\
+```mermaid\
+sequenceDiagram\
+  participant Client\
+  participant API as Client API\
+  participant DB as Job store\
+  participant Q as Queue\
+  participant W as Worker pool\
+  participant Agent as Agent runtime\
+\
+  Client->>API: submit (client req)\
+  API->>DB: create job PENDING\
+  API->>Q: enqueue (agent job msg)\
+  API-->>Client: 202 job_id\
+\
+  W->>Q: claim message\
+  W->>DB: RUNNING + lease\
+  W->>Agent: execute run\
+  Agent-->>W: events / partial results\
+  W->>DB: append events + checkpoint\
+  Client->>API: GET /stream job_id\
+  API-->>Client: status + deltas\
+\
+  W->>DB: SUCCEEDED + final result\
+  W->>Q: ack\
+```\
+\
+## Agent req vs client req\
+\
+Think of **two different contracts**, not two copies of the same JSON.\
+\
+### Client request (edge / \'93swipe\'94 / UI / public API)\
+\
+**Who:** browser, mobile app, partner API, CLI.\
+\
+**Goal:** cheap, fast, safe **acceptance** of work\'97not running the agent in the request thread.\
+\
+Typical payload:\
+\
+- **Identity & policy:** `user_id`, org, API key, quotas\
+- **User intent:** prompt, attachments, options (model, tools allowed)\
+- **Client control:** `idempotency_key`, `callback_url`, `client_request_id` for support/logs\
+- **Delivery preference:** poll vs webhook vs stream subscription\
+\
+Typical response (milliseconds):\
+\
+- `job_id` / `run_id`\
+- `status: queued`\
+- links: `GET /jobs/\{id\}`, `GET /jobs/\{id\}/events`\
+\
+**Properties:** short timeout, validated auth, rate-limited, **no** model secrets or full sandbox config exposed to the client.\
+\
+### Agent request (internal / worker message)\
+\
+**Who:** queue consumer, scheduler, or worker pool.\
+\
+**Goal:** everything needed to **execute exactly one claimable unit of work** (often one run, sometimes one step in a DAG).\
+\
+Typical payload:\
+\
+- `job_id`, `attempt`, `lease_expires_at`\
+- **Normalized spec:** resolved model, tool list, repo/sandbox binding, env refs (not raw user OAuth tokens in the message\'97use refs)\
+- **Execution hints:** priority, max_duration, memory class, `resume_from_checkpoint_id`\
+- **Trace:** `trace_id`, parent span (for sub-jobs)\
+\
+**Properties:** at-least-once delivery, **idempotent** `start(job_id, attempt)`, heartbeats to extend lease, **cancel** signal checked between steps.\
+\
+```text\
+Client req:  "Please do X for user U"     \uc0\u8594  small, public, fast ACK\
+Agent req:   "Execute job J attempt 2"    \uc0\u8594  fat, internal, long-running\
+```\
+\
+A common mistake is putting the **full client payload** on the queue. Better:\
+\
+1. Client req \uc0\u8594  write **Job** row (immutable input snapshot).\
+2. Queue message = **`\{ job_id, attempt, worker_capabilities? \}`** only.\
+3. Worker loads job from DB/object store, then runs.\
+\
+That mirrors how many \'93async API\'94 products work: create resource synchronously, process asynchronously.\
+\
+## What to add beyond \'93RabbitMQ clone\'94\
+\
+1. **Job store (source of truth)**  \
+   Queue is for **dispatch**, not history. Postgres (or similar) holds status, input snapshot, output, errors, timestamps.\
+\
+2. **Event log / streaming**  \
+   Clients care about **partial progress** (tool started, log line, assistant chunk). Append-only `job_events` table or Redis stream; client reads cursor `after=event_id`.\
+\
+3. **Worker pool semantics**  \
+   - **Competing consumers** on one queue, or **sharded queues** by tenant/priority.  \
+   - **Visibility timeout / lease**: if worker dies, message reappears; worker must be idempotent.  \
+   - **Concurrency limits** per user/org (agent workloads are heavy).\
+\
+4. **Cancellation**  \
+   Client req: `POST /jobs/\{id\}/cancel` \uc0\u8594  flag in DB \u8594  worker polls flag between steps.\
+\
+5. **Result model**  \
+   Distinguish `status`, `result_summary`, `artifacts[]` (S3 paths), `usage` (tokens/time) for billing.\
+\
+6. **DLQ + manual replay**  \
+   Same as MQ; agent jobs often need \'93retry from checkpoint\'94 not full restart.\
+\
+## Suggested API shape (minimal)\
+\
+```text\
+POST   /v1/jobs              \uc0\u8592  client req (submit)\
+GET    /v1/jobs/\{id\}         \uc0\u8592  status + result pointer\
+GET    /v1/jobs/\{id\}/events  \uc0\u8592  SSE or long-poll\
+POST   /v1/jobs/\{id\}/cancel  \uc0\u8592  client req (control plane)\
+\
+Internal:\
+  queue: agent.jobs.\{priority\}\
+  message: \{ "jobId": "...", "attempt": 1 \}\
+```\
+\
+Worker loop:\
+\
+```text\
+receive \uc0\u8594  load job \u8594  if cancelled return ack\
+       \uc0\u8594  mark RUNNING \u8594  run agent loop \u8594  append events\
+       \uc0\u8594  mark terminal \u8594  ack\
+```\
+\
+## RabbitMQ vs \'93roll your own\'94\
+\
+- **RabbitMQ / SQS / Redis Streams:** great for the queue; you still build job DB + streaming + agent runtime.\
+- **Temporal / Cadence:** queue + state machine + retries built in\'97good when runs have many steps and you want durable workflows.\
+- **Hybrid:** HTTP submit + Postgres + SQS + N workers calling your agent SDK is a solid v1.\
+\
+## Similarities you already nailed\
+\
+- Submit does **not** block on completion.  \
+- Workers **compete** on a pool.  \
+- **Ack** only after durable result (or explicit failure + DLQ).  \
+- Downstream does not care *how* the agent reasons\'97only that the workflow completes and the result is stored.\
+\
+## Differences that matter for agents\
+\
+| Concern | Generic job | Agent job |\
+|---------|-------------|-----------|\
+| Duration | seconds | minutes\'96hours |\
+| Output | single blob | stream + artifacts |\
+| Failure | retry whole message | resume / partial progress |\
+| User experience | optional status page | streaming UX expected |\
+| Cost | CPU ms | tokens + tools + sandbox |\
+\
+---\
+\
+If you share constraints (Java-only vs polyglot, expected QPS, need multi-turn **resume**, cloud vs local agent runtime), a concrete v1 layout (tables, queue names, worker lease values) is easy to narrow. If \'93SkiTrak\'94 is a specific internal doc, paste a link or one example of each request type and we can align naming 1:1.\
+\
+## User\
+\
+so most difference is agent timeout is more long; and we need add a jobstatus  to normal client MQ. (recovery, breaker and retry discuss later)\
+\
+## Assistant\
+\
+That\'92s a fair **v1** summary if you\'92re comparing \'93client submits to MQ\'94 vs \'93async agent service.\'94\
+\
+**Longer timeout / lease** \'97 Yes. Client HTTP stays short (accept + return `job_id`). Worker **lease / visibility timeout** and **max run duration** are much longer than typical message consumers (minutes vs seconds). The queue message itself should still be small and re-claimable; the long work happens in the worker against a **job record**, not inside one HTTP call.\
+\
+**Job status on top of normal MQ** \'97 Yes. MQ gives you **dispatch** (who runs it next). It does **not** replace a **job store** with status the client can read.\
+\
+Minimal status model clients care about:\
+\
+| Status | Meaning |\
+|--------|---------|\
+| `PENDING` / `QUEUED` | Accepted, on queue or not yet claimed |\
+| `RUNNING` | Worker holds lease, executing |\
+| `SUCCEEDED` | Final result persisted |\
+| `FAILED` | Terminal error persisted |\
+| `CANCELLED` | User/system cancelled (optional v1) |\
+\
+Flow in one line:\
+\
+1. **Client req** \uc0\u8594  create job `QUEUED` in DB \u8594  publish `\{ jobId \}` to MQ \u8594  return `job_id`.\
+2. **Worker** \uc0\u8594  claim \u8594  set `RUNNING` \u8594  run agent \u8594  set `SUCCEEDED` / `FAILED` \u8594  ack message.\
+3. **Client** \uc0\u8594  `GET /jobs/\{id\}` (poll later); optional event stream is a separate enhancement, not required for \'93MQ + status.\'94\
+\
+So: **MQ \uc0\u8776  transport; job status + result = product API.** Timeout is the main *operational* difference you feel early; status is the main *API* difference vs fire-and-forget MQ.\
+\
+When you\'92re ready for recovery/breaker/retry, that layers on the same job row (`attempt`, lease expiry, DLQ) without changing this split.\
+\
+## User\
+\
+there is the requirment\uc0\u65292  and i create 3 class for job worker this part(ignore resilience), and i think rabbitMQ is not essential, we can use queue with threadpool? :Part B: The SkiTrak Concierge \'97 an Agentic Feature (20 points)\
+Build an agent endpoint that answers a skier's natural-language questions about their day and their resort \'97 e.g., "How did I do today, and which lift should I hit next to beat my friend Sam?"\
+The agent answers by running a short loop: it calls the existing SkiTrak services as tools (the Assignment 3 stats API, the resort leaderboard) and does retrieval over a small resort-info corpus (lift descriptions, trail difficulty, hours), then composes an answer. There is also an end-of-day recap agent that generates a personalized summary per skier ("You skied 14,000 vertical feet across 22 runs; your favorite lift was Summit Express").\
+Use the provided Mock LLM (tools/mock-llm/) as your inference endpoint. It mimics an OpenAI-style API with configurable latency, error rate, rate-limiting, and token cost. Pointing at a real model is an optional bonus; the mock is the graded target so everyone's numbers are comparable.\
+Requirements\
+1. The LLM call is a downstream dependency, not an inline call.\
+A concierge request must not block a request thread for the full multi-second generation. Put the agent run behind a queue / async job and return a job handle or stream the result. (Weeks 6, 12.)\
+2. Resilience under a degraded model.\
+Timeout every LLM and tool call.\
+Retry with exponential backoff on transient failures (500s); respect Retry-After on 429s.\
+Circuit breaker around the LLM call \'97 when it trips, fall back (a cached/canned answer, a smaller synthetic response, or "stats only, no narrative"). (Week 8.)\
+Idempotent tool calls \'97 a retried tool call must not double-count or double-write. (Week 4.)\
+3. Memory / retrieval.\
+Retrieval over the resort-info corpus (a simple keyword index is fine; a vector store is a bonus \'97 Week 9). State how the agent's context is assembled and bounded (context-window limits).\
+\
+## Assistant\
+\
+Reviewing your job classes and project structure against the assignment requirements.\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatus.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobManager.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobResult.java"\}\
+```\
+\
+### Tool Glob File Search\
+\
+```\
+\{"targetDirectory":"/Users/danieltu/Developer/agent","globPattern":"**/*"\}\
+```\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"SkiTrak|concierge|assignment","outputMode":"content","caseInsensitive":true,"headLimit":30,"multiline":false,"offset":0\}\
+```\
+\
+### Tool Glob File Search\
+\
+```\
+\{"targetDirectory":"/Users/danieltu/Developer","globPattern":"**/mock-llm/**"\}\
+```\
+\
+## Assistant\
+\
+Yes \'97 for this assignment, **RabbitMQ is not required**. An in-process **queue + thread pool** satisfies requirement 1 as long as the behavior matches what the spec describes.\
+\
+## What the grader is checking (Req 1)\
+\
+| Must have | RabbitMQ? |\
+|-----------|-----------|\
+| HTTP returns quickly (job handle or stream), not blocked on multi-second LLM | No |\
+| Agent run (LLM + tools + retrieval) off the request thread | No |\
+| Client can get the outcome later (poll) or via stream | No |\
+\
+\'93Weeks 6, 12\'94 is the **async job pattern**, not \'93you must run RabbitMQ.\'94 A single JVM with `BlockingQueue` + `ExecutorService` + in-memory job map is enough unless the write-up explicitly says external broker.\
+\
+Use RabbitMQ only if you want multi-process scaling or your course rubric names a message broker.\
+\
+## Queue + thread pool vs RabbitMQ\
+\
+```text\
+[HTTP thread]  submit \uc0\u8594  save Job(QUEUED) \u8594  offer(queue) \u8594  202 \{ jobId \}\
+\
+[Pool worker]  take(queue) \uc0\u8594  RUNNING \u8594  agent loop (tools + mock LLM + RAG) \u8594  SUCCEEDED/FAILED\
+```\
+\
+**In-process queue + pool (good fit here)**\
+\
+- One service, mock LLM on localhost, assignment scale.\
+- Job store: `ConcurrentHashMap<UUID, JobResult>` (or concurrent map + immutable updates).\
+- Queue: `BlockingQueue<Runnable>` or `BlockingQueue<UUID>` and worker loads job by id.\
+\
+**RabbitMQ**\
+\
+- Useful when API and workers are separate processes or you need survive-restart dispatch.\
+- Extra ops (broker, acks, serialization) for little grading benefit if everything runs in one app.\
+\
+## How your three classes can map\
+\
+**`JobStatus`** \'97 enum, not a class:\
+\
+```java\
+enum JobStatus \{ QUEUED, RUNNING, SUCCEEDED, FAILED \}\
+```\
+\
+**`JobResult`** \'97 durable view for `GET /jobs/\{id\}`:\
+\
+- `jobId`, `status`, `answer` (or error message), optional `createdAt` / `completedAt`\
+- Input snapshot optional: `question`, `skierId` (for debugging)\
+\
+**`JobManager`** \'97 client API + worker side:\
+\
+- `submit(question, skierId, \'85)` \uc0\u8594  create `QUEUED`, enqueue work, return `jobId`\
+- `get(jobId)` \uc0\u8594  current `JobResult`\
+- Constructor: fixed pool + queue; workers run your concierge agent and update status\
+\
+Important detail: the **HTTP handler must not call the mock LLM**; only the pool worker does.\
+\
+## Job handle vs stream\
+\
+The spec allows either:\
+\
+1. **Job handle (matches your design):** `POST /concierge` \uc0\u8594  `\{ jobId \}`, `GET /jobs/\{jobId\}` \u8594  status + answer when done.\
+2. **Stream:** `POST /concierge` returns SSE/chunked stream from a worker thread (still don\'92t block the servlet thread for the whole run if you offload to another thread and pipe events).\
+\
+For a first pass, job handle + poll is simpler and aligns with your `JobManager` / `JobResult` / `JobStatus` trio.\
+\
+## How this sits in the bigger Part B (ignoring resilience for now)\
+\
+```text\
+Worker "concierge run":\
+  1. Assemble bounded context (stats snippet, leaderboard snippet, top-k corpus hits)\
+  2. Mock LLM call (tool loop) \uc0\u8594  SkiTrak stats API, leaderboard API, retrieval index\
+  3. Write final narrative into JobResult\
+```\
+\
+Separate **end-of-day recap** can be the same machinery: another job type or endpoint, same queue/pool.\
+\
+Req 2 (timeouts, retry, breaker, idempotent tools) layers on **inside** the worker\'92s LLM/tool clients \'97 it does not force RabbitMQ.\
+\
+Req 3 (retrieval + bounded context) lives in the **agent assembly** step before each LLM call; document max tokens/chars per section in README or comments for graders.\
+\
+## Practical pitfalls (even without resilience)\
+\
+- **Pool size** \'97 bound it (e.g. 4\'968); unbounded queue + many submits can OOM.\
+- **Status updates** \'97 use atomic transitions (`QUEUED` \uc0\u8594  `RUNNING` \u8594  terminal); `get()` should be thread-safe.\
+- **Lost jobs on restart** \'97 in-memory map is fine for the assignment; mention in write-up if asked.\
+\
+**Bottom line:** Your split (job status on top of \'93MQ-like\'94 dispatch) is right; **implement dispatch with `BlockingQueue` + `ThreadPoolExecutor`** unless the course handout mandates a broker. I can sketch concrete method signatures for your three stubs or a minimal `JobManager` implementation next if you want that in the repo.\
+\
+## User\
+\
+how about class? give some suggestion.\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobManager.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobResult.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatus.java"\}\
+```\
+\
+### Tool Glob File Search\
+\
+```\
+\{"targetDirectory":"/Users/danieltu/Developer/agent","globPattern":"**/*.java"\}\
+```\
+\
+## Assistant\
+\
+Here\'92s a **small class map** that fits Part B: async jobs now, agent + resilience later, without RabbitMQ.\
+\
+## Layering (packages)\
+\
+```text\
+async/          \uc0\u8594  job queue, status, storage (Req 1)\
+concierge/      \uc0\u8594  agent loop, context assembly (Req 3)\
+concierge/tools \uc0\u8594  SkiTrak APIs as tools (Req 2 idempotency later)\
+llm/            \uc0\u8594  Mock LLM HTTP client (Req 2 timeouts/retry/breaker later)\
+api/            \uc0\u8594  HTTP: submit + poll (or stream)\
+```\
+\
+Keep **HTTP thin**: validate \uc0\u8594  `JobManager.submit` \u8594  return `jobId`; never call the LLM in the controller.\
+\
+---\
+\
+## Your three classes (refined)\
+\
+### `JobStatus` \uc0\u8594  use an **enum**\
+\
+```java\
+public enum JobStatus \{\
+    QUEUED, RUNNING, SUCCEEDED, FAILED\
+\}\
+```\
+\
+Optional later: `CANCELLED`. No behavior on the enum unless you add helpers.\
+\
+### `JobResult` \uc0\u8594  **read model** for `GET /jobs/\{id\}`\
+\
+Hold everything the client needs; hide internal agent state.\
+\
+| Field | Purpose |\
+|--------|--------|\
+| `UUID jobId` | handle |\
+| `JobType type` | `CONCIERGE` vs `END_OF_DAY_RECAP` |\
+| `JobStatus status` | poll target |\
+| `String answer` | narrative when `SUCCEEDED` (null while running) |\
+| `String errorMessage` | when `FAILED` |\
+| `Instant createdAt`, `Instant completedAt` | optional, nice for write-up |\
+\
+Use **immutable updates**: `withStatus(...)`, `withAnswer(...)` instead of public setters everywhere, so concurrent `get()` stays safe.\
+\
+### `JobManager` \uc0\u8594  **only** enqueue + lookup (not the agent)\
+\
+Responsibilities:\
+\
+- `UUID submit(ConciergeJobRequest req)` / `submit(RecapJobRequest req)`\
+- `Optional<JobResult> get(UUID jobId)`\
+- owns `ExecutorService` + bounded queue policy\
+- owns `ConcurrentHashMap<UUID, JobResult>` (or a tiny `JobStore`)\
+\
+Workers run a **`Runnable` or `JobRunner`** you pass in (constructor injection):\
+\
+```java\
+public JobManager(JobExecutor executor, int poolSize) \{ ... \}\
+```\
+\
+`JobExecutor` interface:\
+\
+```java\
+void run(UUID jobId, JobPayload payload);  // updates JobResult via manager/store\
+```\
+\
+That keeps `JobManager` stable when you add the tool loop and LLM client.\
+\
+---\
+\
+## Add a few small types (worth it)\
+\
+### `JobType` (enum)\
+\
+```java\
+enum JobType \{ CONCIERGE, END_OF_DAY_RECAP \}\
+```\
+\
+One queue/pool can serve both; the worker branches on type or uses a strategy map.\
+\
+### Request DTOs (submit body)\
+\
+- `ConciergeJobRequest`: `skierId`, `question`, maybe `resortId`\
+- `RecapJobRequest`: `skierId`, `date` (or `sessionId`)\
+\
+Do **not** put the full agent context on the queue\'97only `jobId` + these ids; worker reloads from APIs/corpus.\
+\
+### `JobPayload` (internal)\
+\
+Snapshot stored when job is created (`jobId`, `type`, request fields). Worker reads payload from the map, not from the queue message, so retries/requeue stay simple.\
+\
+---\
+\
+## Agent side (separate from `async`)\
+\
+| Class | Role |\
+|--------|------|\
+| `ConciergeAgent` | orchestrates: retrieve \uc0\u8594  tools \u8594  LLM loop \u8594  `String answer` |\
+| `RecapAgent` | shorter pipeline: stats tools \uc0\u8594  one LLM summary |\
+| `AgentContext` | bounded strings: stats block, leaderboard block, retrieval hits, token/char budget |\
+| `ResortCorpusIndex` | keyword index over lift/trail/hours (Req 3) |\
+| `Tool` / `ToolRegistry` | `StatsTool`, `LeaderboardTool`; each returns JSON/text for context |\
+| `MockLlmClient` | OpenAI-style chat; **only called from worker threads** |\
+\
+`JobManager` calls `conciergeAgent.answer(context)` inside the pool task\'97not the HTTP thread.\
+\
+---\
+\
+## Flow (classes only)\
+\
+```mermaid\
+flowchart LR\
+  API[ConciergeController]\
+  JM[JobManager]\
+  Store[(JobStore / Map)]\
+  Pool[ThreadPoolExecutor]\
+  Run[JobRunner]\
+  Agent[ConciergeAgent]\
+  LLM[MockLlmClient]\
+\
+  API -->|submit| JM\
+  JM --> Store\
+  JM --> Pool\
+  Pool --> Run\
+  Run --> Agent\
+  Agent --> LLM\
+  Run -->|update status| Store\
+  API -->|get| JM\
+  JM --> Store\
+```\
+\
+---\
+\
+## What **not** to put in `JobManager`\
+\
+- HTTP types (Servlet, Spring `ResponseEntity`)\
+- LLM HTTP, circuit breaker, retries (belongs in `MockLlmClient` + later `ResiliencePolicy`)\
+- Tool HTTP to Assignment 3 APIs (belongs in `concierge.tools`)\
+\
+---\
+\
+## Minimal file list for v1 (ignore resilience)\
+\
+```text\
+async/\
+  JobStatus.java          (enum)\
+  JobType.java            (enum)\
+  JobResult.java\
+  ConciergeJobRequest.java\
+  RecapJobRequest.java\
+  JobManager.java\
+  JobExecutor.java        (interface)\
+  DefaultJobExecutor.java (loads agent, updates JobResult)\
+\
+concierge/\
+  ConciergeAgent.java\
+  RecapAgent.java\
+  AgentContext.java\
+  ResortCorpusIndex.java\
+  tools/StatsTool.java\
+  tools/LeaderboardTool.java\
+\
+llm/\
+  MockLlmClient.java\
+\
+api/\
+  JobController.java\
+  ConciergeController.java\
+```\
+\
+You can collapse `JobExecutor` + `DefaultJobExecutor` into one class at first if you want fewer files.\
+\
+---\
+\
+## Design choices graders like in the write-up\
+\
+1. **Submit returns immediately** with `jobId`; **poll** returns `status` + `answer` when ready.  \
+2. **Job store is source of truth**; queue only triggers work (`Runnable` with `jobId`).  \
+3. **Two job types**, same async machinery.  \
+4. **Context assembly** documented in `AgentContext` or `ConciergeAgent` (max chars per section, top-k retrieval).\
+\
+If you want next step in the repo, we can flesh out `JobStatus`/`JobResult`/`JobManager` with `ExecutorService` + `ConcurrentHashMap` and stub `JobExecutor` only\'97no agent yet.\
+\
+## User\
+\
+i am writing AsyncJobProcess, give me some advice for method. this is what i do here:/* workflow: Create jobId -> save records in store -> enqueue work to thread */\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobRunnable.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobProcess.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobRecord.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStore.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatus.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobServlet.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobResult.java"\}\
+```\
+\
+## Assistant\
+\
+Your workflow **create id \uc0\u8594  store \u8594  enqueue** is the right core. Here\'92s how I\'92d shape **`AsyncJobProcess`** methods and a few fixes tied to your existing classes.\
+\
+## Public API (what `AsyncJobServlet` needs)\
+\
+| Method | Purpose |\
+|--------|--------|\
+| **`submit(...)`** | Client path: create record, persist, enqueue; return handle immediately |\
+| **`getJob(String jobId)`** | Poll path: delegate to `JobStore` |\
+| **`shutdown()` / `awaitTermination(...)`** | Clean JVM shutdown (tests, embedded server) |\
+\
+Optional later:\
+\
+- **`submitRecap(skierId, date)`** \'97 second job type, same machinery  \
+- **`toResult(JobRecord)`** \'97 map record \uc0\u8594  DTO for JSON (`JobResult` is empty today)\
+\
+### `submit` signature\
+\
+Don\'92t use parameterless `submitJob()` \'97 the servlet has the skier and question:\
+\
+```java\
+public JobRecord submit(String skierId, String question)\
+// or\
+public JobRecord submit(ConciergeRequest request)\
+```\
+\
+Return **`JobRecord`** (or only `jobId`) \'97 requirement is fast ack, not waiting for the answer.\
+\
+**Order inside `submit` (important):**\
+\
+1. Validate input (null/blank `skierId`, `question`).\
+2. `jobId = UUID.randomUUID().toString()`\
+3. `job = new JobRecord(jobId)` \'97 must start as **`PENDING`** (see bug below).\
+4. `store.addJob(job)` \'97 **before** enqueue so `GET /jobs/\{id\}` never 404s after `202`.\
+5. `executor.execute(new JobRunnable(job, skierId, question, agent))`\
+6. `return job`\
+\
+If enqueue throws (pool saturated with bounded queue), mark job `FAILED` or remove from store \'97 pick one policy and document it.\
+\
+### `getJob`\
+\
+```java\
+public JobRecord getJob(String jobId) \{\
+    return store.getJob(jobId);\
+\}\
+```\
+\
+Servlet returns `404` if null. Don\'92t copy the whole map out of the process class unless you need filtering.\
+\
+---\
+\
+## Constructor & dependencies\
+\
+Your draft constructor only takes `JobStore` but uses `agent` and `worker`:\
+\
+```13:16:src/main/java/async/AsyncJobProcess.java\
+    public AsyncJobProcess(JobStore store) \{\
+        this.store = store;\
+        this.agent = agent;\
+    \}\
+```\
+\
+Prefer:\
+\
+```java\
+public AsyncJobProcess(JobStore store, Agent agent, int poolSize)\
+```\
+\
+- Inject **`Agent`** (member 2\'92s interface) \'97 keeps `AsyncJobProcess` testable with a fake agent.\
+- Build **`ThreadPoolExecutor`** in the constructor (you already import `LinkedBlockingQueue` \'97 use fixed pool + bounded or unbounded queue; for the assignment fixed 4 is fine).\
+\
+Avoid `Executors.newFixedThreadPool(4)` as a field initializer without imports \'97 and consider making `worker` **`final`** and created in the constructor.\
+\
+---\
+\
+## Lifecycle methods\
+\
+```java\
+public void shutdown() \{\
+    worker.shutdown();  // no new tasks\
+\}\
+\
+public boolean awaitTermination(long timeout, TimeUnit unit) throws InterruptedException \{\
+    return worker.awaitTermination(timeout, unit);\
+\}\
+```\
+\
+For a long-running server you may never call these; they help integration tests.\
+\
+---\
+\
+## Inner interface vs class for `Agent`\
+\
+`JobRunnable` references `AsyncJobProcess.Agent` \'97 good team boundary:\
+\
+```java\
+public interface Agent \{\
+    String generateAnswer(String skierId, String question);\
+\}\
+```\
+\
+`JobRunnable` should call **`agent.generateAnswer(...)`** (instance), not `Agent.generateAnswer` statically \'97 your current `JobRunnable` line 18 won\'92t compile as written.\
+\
+---\
+\
+## `JobRecord` bug to fix when you wire `submit`\
+\
+Constructor never sets `status`:\
+\
+```11:17:src/main/java/async/JobRecord.java\
+    public JobRecord(String jobId) \{\
+        ...\
+        this.jobId = jobId;\
+    \}\
+```\
+\
+Set **`this.status = JobStatus.PENDING`** there, or `setRunning()` will always throw.\
+\
+Also align naming with your comment: you use `PENDING` in `JobRecord` but earlier we said `QUEUED` \'97 either is fine; be consistent in API docs.\
+\
+---\
+\
+## Should `AsyncJobProcess` update the store vs mutating `JobRecord` in place?\
+\
+Your design **mutates the same `JobRecord` object** in the worker (`setRunning`, `setSucceeded`). That\'92s fine because:\
+\
+- The same reference is in `ConcurrentHashMap`.\
+- Getters / status setters are `synchronized`.\
+\
+You do **not** need `store.updateJob(job)` on every transition unless you add persistence or want immutable records.\
+\
+---\
+\
+## What **not** to put on `AsyncJobProcess`\
+\
+- HTTP parsing, status codes, JSON \'97 stays in `AsyncJobServlet`\
+- LLM HTTP, retries, circuit breaker \'97 inside `Agent` / `MockLlmClient` (called only from `JobRunnable.run()`)\
+- Storing `skierId` / `question` on the job \'97 optional for debugging (`JobRecord` fields or a small `JobPayload`); worker already gets them via `JobRunnable` constructor\
+\
+---\
+\
+## Suggested method list (minimal)\
+\
+```text\
+AsyncJobProcess(JobStore store, Agent agent, int poolSize)\
+\
+JobRecord submit(String skierId, String question)\
+JobRecord getJob(String jobId)\
+\
+void shutdown()\
+boolean awaitTermination(long timeout, TimeUnit unit)\
+```\
+\
+Optional helper for the servlet:\
+\
+```text\
+static JobResponse toResponse(JobRecord r)  // jobId, status, result, error\
+```\
+\
+You can put that on `JobResult` once you define its fields.\
+\
+---\
+\
+## Servlet mapping (for clarity)\
+\
+| HTTP | `AsyncJobProcess` |\
+|------|-------------------|\
+| `POST /concierge` body `\{skierId, question\}` | `submit(...)` \uc0\u8594  `202` + `jobId` |\
+| `GET /jobs/\{id\}` | `getJob(id)` \uc0\u8594  `200` + status/result or `404` |\
+\
+---\
+\
+## Quick checklist for your current file\
+\
+1. Add imports: `UUID`, `Executors` or build `ThreadPoolExecutor` explicitly.  \
+2. `submit(String skierId, String question)` with the 6-step order above.  \
+3. Constructor: `(JobStore, Agent, poolSize)`.  \
+4. `getJob(String jobId)`.  \
+5. Fix `JobRecord` initial `PENDING`.  \
+6. Fix `JobRunnable` to use instance `agent`.\
+\
+That\'92s enough for Req 1 (async, non-blocking submit + poll) before resilience and retrieval land in `Agent`. If you paste an updated `AsyncJobProcess` draft, I can review method signatures line-by-line without editing (Ask mode).\
+\
+## User\
+\
+for @src/main/java/async/AsyncJobServlet.java  give me some tips\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"servlet|Servlet|jetty|spring","outputMode":"content","caseInsensitive":true,"multiline":false,"offset":0\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/pom.xml"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobProcess.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobServlet.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobRecord.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobRunnable.java"\}\
+```\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"interface Agent","path":"/Users/danieltu/Developer/agent","outputMode":"content","caseInsensitive":false,"multiline":false,"offset":0\}\
+```\
+\
+## Assistant\
+\
+Here are practical tips for `AsyncJobServlet`, aligned with your `AsyncJobProcess.submitJob` flow and the assignment\'92s \'93don\'92t block on the LLM\'94 rule.\
+\
+## Role of the servlet\
+\
+Keep it a **thin HTTP adapter**:\
+\
+- Parse request \uc0\u8594  call `AsyncJobProcess` \u8594  write JSON + status code  \
+- **No** `Agent`, mock LLM, tools, or thread pool in the servlet  \
+- **No** waiting for `SUCCEEDED` on submit (polling is a separate `GET`)\
+\
+You\'92ll want **`getJob(String jobId)` on `AsyncJobProcess`** (delegate to `JobStore`) \'97 your process class doesn\'92t expose that yet, but the servlet needs it for polls.\
+\
+---\
+\
+## Two URL shapes (common pattern)\
+\
+**Option A \'97 two servlets (simplest mentally)**  \
+- `POST /concierge` \uc0\u8594  submit  \
+- `GET /jobs/\{jobId\}` \uc0\u8594  poll  \
+\
+**Option B \'97 one servlet, route in `doGet` / `doPost`**  \
+- `POST` with path `/concierge` or `/async/jobs`  \
+- `GET` with path `/async/jobs/\{id\}` (pathInfo or extra mapping)\
+\
+Match whatever Assignment 3 used (Jetty + `web.xml` or `@WebServlet`) so grading scripts still work.\
+\
+---\
+\
+## HTTP contract (suggested)\
+\
+### Submit concierge job\
+\
+| Item | Suggestion |\
+|------|------------|\
+| Method | `POST` |\
+| Body | JSON: `\{ "skierId": "...", "question": "..." \}` |\
+| Success | **`202 Accepted`** (async accepted, not \'93200 = done\'94) |\
+| Body | `\{ "jobId": "...", "status": "PENDING" \}` |\
+| Headers | Optional: `Location: /jobs/\{jobId\}` |\
+\
+### Poll job\
+\
+| Item | Suggestion |\
+|------|------------|\
+| Method | `GET` |\
+| Path | `/jobs/\{jobId\}` |\
+| Found | **`200`** with full snapshot |\
+| Missing id | **`404`** |\
+| While running | Still **200**, `status`: `PENDING` / `RUNNING`, `result`: null |\
+\
+Use **200 + status field** for in-progress jobs (not 202 on GET). Reserve **202** for submit only.\
+\
+Example poll body:\
+\
+```json\
+\{\
+  "jobId": "...",\
+  "status": "RUNNING",\
+  "result": null,\
+  "errorMessage": null\
+\}\
+```\
+\
+When `status` is terminal, include `result` or `errorMessage` (use `JobStatus.isTerminal()`).\
+\
+---\
+\
+## Method structure (typical `HttpServlet`)\
+\
+```java\
+public class AsyncJobServlet extends HttpServlet \{\
+    private AsyncJobProcess jobProcess;  // set once at startup\
+\
+    @Override\
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp) \{ ... \}\
+\
+    @Override\
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp) \{ ... \}\
+\}\
+```\
+\
+**`doPost`:**\
+\
+1. `Content-Type` is `application/json` (else 415 or 400).  \
+2. Read body (buffer size limit \'97 e.g. max 8\'9664 KB \'97 avoids abuse).  \
+3. Parse `skierId`, `question`; empty string \uc0\u8594  **400** with `\{ "error": "..." \}`.  \
+4. `JobRecord job = jobProcess.submitJob(skierId, question)`.  \
+5. If job is already `FAILED` (queue reject), you can still return **503** or **202** with `FAILED` \'97 pick one; **503** is clearer for \'93could not enqueue\'94.  \
+6. Write **202** + JSON; do not call the agent.\
+\
+**`doGet`:**\
+\
+1. Extract `jobId` from path (`getPathInfo()`, `/jobs/uuid`, etc.).  \
+2. `JobRecord job = jobProcess.getJob(jobId)`.  \
+3. `null` \uc0\u8594  **404**.  \
+4. Else **200** + JSON from getters (status enum as string: `job.getStatus().name()`).\
+\
+---\
+\
+## Wiring `AsyncJobProcess` (singleton)\
+\
+Servlets are created per deployment; **one shared** `AsyncJobProcess` + `JobStore` for the JVM:\
+\
+- `ServletContextListener` creates `JobStore`, `Agent`, `AsyncJobProcess`, stores in `ServletContext` attribute  \
+- Servlet `init()` reads that attribute  \
+\
+Or pass the same instance from your `main` / Jetty setup if A3 did that.\
+\
+Avoid `new AsyncJobProcess(...)` per request \'97 you\'92d spawn multiple thread pools.\
+\
+---\
+\
+## Error mapping\
+\
+| Situation | HTTP |\
+|-----------|------|\
+| Bad JSON / missing fields | 400 |\
+| `IllegalArgumentException` from `submitJob` | 400 |\
+| Unknown `jobId` | 404 |\
+| Wrong method (GET on submit URL) | 405 |\
+| Unhandled exception | 500 (log stack trace; generic message in body) |\
+\
+Catch **only** at the servlet boundary; don\'92t swallow errors inside `AsyncJobProcess` for normal validation.\
+\
+---\
+\
+## JSON\
+\
+`pom.xml` has no JSON library yet. Typical choices:\
+\
+- **Gson** or **Jackson** (one dependency)  \
+- Manual string build (fine for demos, fragile)\
+\
+Use the same library as Assignment 3 if the handout says so.\
+\
+Fill in **`JobResult`** as the HTTP response DTO, or add `toJson()` / a small mapper from `JobRecord` \uc0\u8594  `JobResult` so the servlet doesn\'92t duplicate field lists.\
+\
+---\
+\
+## Req 1 checklist (grader view)\
+\
+- Submit returns in **milliseconds** with a handle.  \
+- **LLM runs only in** `JobRunnable` / `Agent`, not in `doPost`.  \
+- Client can **`GET`** until `status` is terminal.\
+\
+Your `AsyncJobProcess` already enqueues before returning the record \'97 the servlet just must not block polling in `doPost`.\
+\
+---\
+\
+## Small pitfalls\
+\
+1. **`getStatus()` isn\'92t synchronized** on `JobRecord` while `result`/`error` are \'97 for poll you may see a brief odd combo; acceptable for the assignment, or read status under the same lock if you care.  \
+2. **Rejected execution**: you `setFailed` but still return the job from `submitJob` \'97 servlet should expose `FAILED` + message or map to 503.  \
+3. **Dependencies**: you need `javax.servlet-api` (or Jakarta) + a container (Jetty) in `pom.xml` if you extend `HttpServlet`.  \
+4. **CORS**: only if the grader uses a browser UI; often unnecessary for curl/load tests.\
+\
+---\
+\
+## Minimal responsibility split\
+\
+```text\
+AsyncJobServlet     \uc0\u8594  HTTP, JSON, status codes, jobId from path\
+AsyncJobProcess     \uc0\u8594  submitJob, getJob, pool\
+JobRecord           \uc0\u8594  state the GET returns\
+JobRunnable / Agent \uc0\u8594  slow work\
+```\
+\
+If you tell me whether you\'92re on **Jetty + `web.xml`** (like many NEU A3 setups) or **embedded `HttpServer`**, the exact path parsing and mapping snippet can be tighter \'97 still Ask mode, so I\'92d only describe it unless you switch to Agent mode for edits.\
+\
+## User\
+\
+so it is api  to get and post? why need this?\
+\
+## Assistant\
+\
+The servlet is the **HTTP boundary** between a client (grader, curl, UI) and your in-process **`AsyncJobProcess`**. You use **two methods** because async jobs split into two different questions:\
+\
+1. **\'93Start the work\'94** \uc0\u8594  `POST`  \
+2. **\'93What happened to job X?\'94** \uc0\u8594  `GET`\
+\
+That is not \'93because servlets need GET and POST.\'94 It is because **one request cannot both return immediately and also carry the final LLM answer** when generation takes seconds.\
+\
+## What each method does\
+\
+| HTTP | Role | Blocks on LLM? |\
+|------|------|----------------|\
+| **POST** `/concierge` (or similar) | Accept `skierId` + `question`, call `submitJob()`, return `jobId` + `PENDING` | **No** \'97 returns in ms |\
+| **GET** `/jobs/\{jobId\}` | Call `getJob(jobId)`, return `status`, `result` or `error` | **No** \'97 only reads memory |\
+\
+Slow work runs in **`JobRunnable`** on the thread pool, not in the servlet thread.\
+\
+## Why you need both (job-handle pattern)\
+\
+Assignment Req 1: return a **job handle** (or stream). You chose **handle + poll**, so the client flow is:\
+\
+```text\
+POST  \uc0\u8594   \{ "jobId": "abc", "status": "PENDING" \}     // \'93I queued it\'94\
+GET   \uc0\u8594   \{ "status": "RUNNING", ... \}                // still working\
+GET   \uc0\u8594   \{ "status": "SUCCEEDED", "result": "..." \}  // done\
+```\
+\
+If you only had **POST** and waited for the answer inside `doPost`, the HTTP thread would sit there for the whole mock LLM loop \'97 that **violates** \'93must not block for the full multi-second generation.\'94\
+\
+If you only had **POST** and returned immediately **without** a **GET**, the client would have the `jobId` but **no HTTP way to fetch** status/result unless you use something else (webhook, only server-side tests).\
+\
+So: **POST = enqueue**, **GET = read job state** from `JobStore`.\
+\
+## Do you *have* to use GET and POST?\
+\
+You need **two operations** at the API level. They do not have to be exactly `GET` + `POST`:\
+\
+- **POST submit + GET poll** \'97 most common, what we described  \
+- **POST submit + SSE/stream on same or other URL** \'97 one long connection pushes chunks; submit might still be POST  \
+- **POST submit + POST poll** \'97 works but unusual  \
+\
+Your stack (`JobStore` + `jobId`) maps naturally to **POST + GET**.\
+\
+## What the servlet is *for*\
+\
+Without it, only Java code inside the JVM could call `AsyncJobProcess`. The assignment expects an **agent endpoint** \'97 something external can hit:\
+\
+- Grader scripts  \
+- Load tests  \
+- A fake \'93skier app\'94  \
+\
+The servlet is thin glue: JSON in, JSON out, correct status codes (**202** on accept, **404** if `jobId` unknown).\
+\
+**Short answer:** POST starts the async agent job without waiting; GET lets the client **poll** until `SUCCEEDED`/`FAILED`. Both are needed for the job-handle design and Req 1.\
+\
+## User\
+\
+so it is actually a jobstatusAPI that get and post request; and usually client send these, but i am writing server side\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatusAPI.java"\}\
+```\
+\
+## Assistant\
+\
+Yes \'97 you\'92re building the **server** that **implements** those HTTP endpoints. A **client** (grader script, curl, Postman, another service) **sends** the requests; your code **receives** them and talks to `AsyncJobProcess`.\
+\
+A small naming tweak helps:\
+\
+| Name | What it really is |\
+|------|-------------------|\
+| **`JobStatusAPI`** | Accurate for **GET** (read status/result by `jobId`). |\
+| **POST half** | Usually called **submit** / **concierge** / **create job** \'97 it **creates** a job, not only \'93status.\'94 |\
+\
+So the class can still be one servlet (`JobStatusAPI` or `ConciergeAPI`) with two methods, but mentally:\
+\
+- **POST** = \'93start async agent work\'94 \uc0\u8594  `submitJob()`\
+- **GET** = \'93poll job status\'94 \uc0\u8594  `getJob(jobId)`\
+\
+```text\
+                    YOUR CODE (server)                 CLIENT (not your job to build)\
+                    ----------------                   ---------------------------\
+\
+  POST /...         JobStatusAPI.doPost()\
+                         \uc0\u8594  submitJob()          \u8592 \u9472 \u9472    curl -d '\{"skierId","question"\}'\
+                         \uc0\u8594  202 + jobId\
+\
+  GET /jobs/\{id\}    JobStatusAPI.doGet()\
+                         \uc0\u8594  getJob(id)           \u8592 \u9472 \u9472    curl /jobs/\{id\}  (repeat until SUCCEEDED)\
+                         \uc0\u8594  200 + status/result\
+```\
+\
+What **you** implement:\
+\
+1. Listen on HTTP (servlet + Jetty/etc.).\
+2. Parse JSON / path.\
+3. Call `AsyncJobProcess` \'97 **never** the mock LLM on the POST thread.\
+4. Write JSON + status codes.\
+\
+What **you usually don\'92t** implement for the assignment:\
+\
+- A full skier mobile app \'97 the grader **is** the client.\
+- Sometimes a tiny `curl` example in the README is enough.\
+\
+So: **client sends GET/POST; server (your `JobStatusAPI`) handles them.** That satisfies Req 1: the server accepts work quickly and exposes a way to read job state later. Your comments in `JobStatusAPI.java` match that flow; next step is wiring `doPost`/`doGet` to a single shared `AsyncJobProcess` instance.\
+\
+## User\
+\
+is here any bug for doget?\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatusAPI.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobProcess.java"\}\
+```\
+\
+## Assistant\
+\
+Yes \'97 `doGet` has several issues, including a few that would fail to compile or cause wrong behavior at runtime.\
+\
+## Compile / wiring\
+\
+1. **`res` vs `resp`** (lines 15\'9616)  \
+   The parameter is `resp`, but you call `res.setContentType` / `res.setCharacterEncoding`. That won\'92t compile until renamed to `resp`.\
+\
+2. **`priavte JobStore store`**  \
+   Typo (`private`), and **`store` is never assigned** (no `init()`, constructor, or `ServletContext`). `doGet` will throw **`NullPointerException`** on `store.getJob(jobId)`.\
+\
+3. **Missing imports**  \
+   You need servlet types, `Gson`, `IOException`, `ServletException`, etc., plus a Gson dependency in `pom.xml`.\
+\
+4. **Extra `\}`**  \
+   Lines 31\'9634 look like one too many closing braces for the class/method \'97 fix structure so the class compiles.\
+\
+---\
+\
+## Logic bug (important)\
+\
+5. **404 does not `return`**  \
+\
+```26:30:src/main/java/async/JobStatusAPI.java\
+        if(job == null)\{\
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Job not found");\
+        \}\
+        String json = gson.toJson(job);\
+        resp.getWriter().write(json);\
+```\
+\
+After `sendError`, execution continues. You may still write JSON, commit the response twice, or **`gson.toJson(null)`** \uc0\u8594  `"null"` body with a confusing status.  \
+**Fix:** `return` immediately after `sendError` (same for any early error path).\
+\
+---\
+\
+## Design / consistency (not always \'93bugs,\'94 but worth fixing)\
+\
+6. **Servlet talks to `JobStore` instead of `AsyncJobProcess`**  \
+   Works only if you inject the **same** `JobStore` instance used by `AsyncJobProcess`. Cleaner: `getJob(jobId)` on `AsyncJobProcess` so submit and poll share one entry point.\
+\
+7. **Success path: no explicit status**  \
+   Default **200** is correct for GET poll. Optional: `resp.setStatus(200)` for clarity.\
+\
+8. **Gson + `JobRecord`**  \
+   Gson will serialize private fields / enums; you\'92ll get raw `JobRecord` shape (`status`, `result`, `errorMessage`, etc.). Fine for grading. If you want a stable API, map to `JobResult` first.  \
+   Note: `getStatus()` on `JobRecord` isn\'92t `synchronized` while fields update in the worker \'97 rare torn reads; usually acceptable for this assignment.\
+\
+9. **`pathInfo` validation**  \
+   `pathInfo == null || length() <= 1` \uc0\u8594  400 is reasonable for `GET /jobs` with no id. Mapping must match how you register the servlet (e.g. path `/jobs/*` so `pathInfo` is `/uuid`).\
+\
+---\
+\
+## Quick mental checklist for a correct `doGet`\
+\
+```text\
+resp (not res)\
+store/jobProcess initialized in init()\
+set Content-Type early OR after errors consistently\
+parse jobId from pathInfo\
+job missing \uc0\u8594  sendError(404) \u8594  return\
+job found   \uc0\u8594  gson.toJson \u8594  write \u8594  return\
+never write body after sendError\
+```\
+\
+`doPost` isn\'92t in the file yet \'97 same patterns: use `resp`, wire dependencies in `init()`, and `return` after every error response.\
+\
+I\'92m in Ask mode so I can\'92t edit the file; if you paste an updated `doGet`, I can review again.\
+\
+## User\
+\
+help to check doPost()\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/pom.xml"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatusAPI.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobProcess.java"\}\
+```\
+\
+## Assistant\
+\
+Here\'92s a focused review of your `doPost()` (and one wiring issue that will break it at runtime).\
+\
+## Critical\
+\
+### 1. Set status **before** writing the body\
+\
+```80:85:src/main/java/async/JobStatusAPI.java\
+        JsonObject response = new JsonObject();\
+        response.addProperty("jobId", job.getJobId());\
+        response.addProperty("status", job.getStatus().name());\
+        resp.getWriter().write(response.toString());\
+        resp.setStatus(HttpServletResponse.SC_ACCEPTED);// 202 Accepted\
+```\
+\
+Many containers **commit** the response on first write (often as **200**). Calling `setStatus(202)` afterward may be ignored.\
+\
+**Order:** `resp.setStatus(202)` \uc0\u8594  then `getWriter().write(...)`.\
+\
+Optional: `Location` header with poll URL.\
+\
+### 2. `jobProcessor` (and `store`) never initialized\
+\
+Fields are declared but there is no `init()` / listener that sets them. **`doPost` will NPE** on `jobProcessor.submitJob(...)`. Same for `doGet` and `store`.\
+\
+Wire one shared `JobStore` + `AsyncJobProcess` in `init()` (from `ServletContext` or `new` if you bootstrap in `main`).\
+\
+---\
+\
+## Validation gaps\
+\
+### 3. JSON `null` and wrong types\
+\
+You check `body.has("skierId")` but not:\
+\
+- `body.get("skierId").isJsonNull()` \uc0\u8594  `getAsString()` can throw **`IllegalStateException`** \u8594  **500**, not 400.\
+- If `skierId` is a number/array, `getAsString()` can also throw.\
+\
+Safer: read as `JsonElement`, check null/type, or use a small DTO class with Gson.\
+\
+### 4. Empty strings\
+\
+`getAsString()` returns `""` for `""` in JSON; your servlet\'92s `== null` check never runs. `submitJob` only rejects **null**, so blank `skierId` / `question` can be accepted. Consider trimming and rejecting empty.\
+\
+### 5. Parse errors vs empty body\
+\
+- Empty body \uc0\u8594  `fromJson` often returns **`null`** \u8594  you return 400. Good.\
+- Only **`JsonParseException`** is caught; **`IOException`** from the reader is fine (method declares it). Malformed JSON \uc0\u8594  400. Good.\
+\
+---\
+\
+## Behavior with queue full\
+\
+### 6. `submitJob` can return `FAILED`\
+\
+On `RejectedExecutionException`, `AsyncJobProcess` calls `job.setFailed(...)` but still returns the record. Your `doPost` always responds as if the job was accepted and sets **202** with `status` possibly **`FAILED`**.\
+\
+Pick a policy:\
+\
+- **202** + body `status: "FAILED"` (client must read status), or  \
+- **503** when enqueue fails (clearer \'93try again\'94).\
+\
+Document which you use.\
+\
+---\
+\
+## Minor / hygiene\
+\
+| Item | Note |\
+|------|------|\
+| Unused imports | `LinkedHashMap`, `Map`, `@WebServlet` imported but `@WebServlet` not on class \'97 map URL in `web.xml` or add annotation. |\
+| `IllegalArgumentException` from `submitJob` | Shouldn\'92t happen if servlet validates; if it does, uncaught \uc0\u8594  500. Optional catch \u8594  400. |\
+| Request `Content-Type` | Not checked; optional for grading. |\
+| Body size | Unbounded read loop; fine for assignment. |\
+| Response shape | `JsonObject` with `jobId` + `status` matches your comment. Good for Req 1 (fast ack, no LLM on POST thread). |\
+\
+---\
+\
+## What looks correct\
+\
+- Sets JSON `Content-Type` / UTF-8 on `resp`.\
+- Reads body, parses with Gson, validates required keys.\
+- Calls **`jobProcessor.submitJob`** only (no LLM in servlet). Good.\
+- Returns handle immediately without waiting for the agent.\
+\
+---\
+\
+## Suggested `doPost` flow (checklist)\
+\
+```text\
+set Content-Type\
+read body\
+parse \uc0\u8594  400 on bad JSON / missing fields / null or empty skierId & question\
+setStatus(202)   // before write\
+build \{ jobId, status \}\
+write JSON\
+(optionally if status == FAILED) consider 503 instead\
+```\
+\
+Also align **GET** with the same store: `doGet` uses `store` directly while POST uses `jobProcessor` \'97 same `JobStore` instance behind both is required.\
+\
+I'm in Ask mode, so I can't edit the file; if you paste an updated `doPost` + `init()`, I can re-check.\
+\
+## User\
+\
+i update Behavior with queue full;\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStore.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobProcess.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatusAPI.java"\}\
+```\
+\
+### Tool Ripgrep Raw Search\
+\
+```\
+\{"pattern":"Agent","path":"/Users/danieltu/Developer/agent/src/main/java/async","outputMode":"content","caseInsensitive":false,"multiline":false,"offset":0\}\
+```\
+\
+## Assistant\
+\
+Your **queue-full** flow is consistent end-to-end. Here\'92s how it fits together and a few small notes.\
+\
+## What you did (good)\
+\
+**`AsyncJobProcess.submitJob`**\
+\
+1. `addJob` first (so a successful submit is always pollable).\
+2. On `RejectedExecutionException`: `removeJob(jobId)` then **rethrow**.\
+3. No more `setFailed("Failed to submit job")` while still pretending the job exists.\
+\
+**`JobStatusAPI.doPost`**\
+\
+- Catches `RejectedExecutionException` \uc0\u8594  **503** + return (no `jobId`).\
+- Success path: **`setStatus(202)` before `write`** \'97 fixed.\
+\
+That policy is clear: **overload = no durable job, client retries.** No ghost `jobId`s that 404 or show `FAILED` after a \'93success\'94 202.\
+\
+```text\
+POST \uc0\u8594  submitJob\
+         \uc0\u9500 \u9472  execute OK     \u8594  job in store \u8594  202 \{ jobId, PENDING \}\
+         \uc0\u9492 \u9472  queue reject   \u8594  removeJob     \u8594  503 (no handle)\
+```\
+\
+## When rejection actually happens\
+\
+With `ThreadPoolExecutor(4, 10, \'85, queue capacity 100)` and default **`AbortPolicy`**, `execute()` throws only when:\
+\
+- the work queue is **full**, **and**\
+- pool size is at **max (10)** and all threads are busy, **or**\
+- the pool is **shut down**.\
+\
+So \'93queue full\'94 in comments is slightly narrow \'97 it\'92s really **\'93executor refused the task.\'94** That\'92s fine; mention shutdown in your write-up if graders ask.\
+\
+## Minor polish (optional)\
+\
+| Topic | Suggestion |\
+|--------|------------|\
+| **503 body** | `sendError` is usually HTML/plain text; POST success uses JSON. Optional: 503 with `\{"error":"unable to submit job"\}` and `Content-Type: application/json` for consistency. |\
+| **503 + no `jobId`** | Correct \'97 document in README so clients don\'92t expect a handle on 503. |\
+| **`getJob` on process** | `doGet` still uses `store` directly; `doPost` uses `jobProcessor`. Safe because `init()` shares one `JobStore` \'97 keep it that way. |\
+\
+## Separate compile issue (not queue-related)\
+\
+`init()` does `new AsyncJobProcess.Agent()` but there\'92s no **`Agent` interface/class** inside `AsyncJobProcess` yet \'97 you\'92ll need a stub from member 2 (e.g. `interface Agent \{ String generateAnswer(...); \}`) or the project won\'92t compile.\
+\
+---\
+\
+**Verdict:** Queue-full behavior looks **correct and cleaner** than returning 202 with `FAILED`. Rollback-then-503 matches common API practice for backpressure.\
+\
+## User\
+\
+for resillience part, give some tips\
+\
+## Assistant\
+\
+Reviewing your current architecture so resilience tips match where timeouts, retries, the circuit breaker, and idempotent tools should live.\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatusAPI.java","limit":35\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobRecord.java","limit":20\}\
+```\
+\
+### Tool Glob File Search\
+\
+```\
+\{"targetDirectory":"/Users/danieltu/Developer/agent","globPattern":"**/*.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobRunnable.java"\}\
+```\
+\
+## Assistant\
+\
+Resilience belongs **inside the worker\'92s HTTP clients** (LLM + SkiTrak tools), **not** in `JobStatusAPI` / `submitJob`. POST stays \'93accept + 202\'94; GET still just reads `JobRecord`. If the model is sick, the **job still finishes**, often with a **degraded answer** (`SUCCEEDED` + stats-only text), not a hanging servlet.\
+\
+The spec maps to four knobs: **timeout**, **retry**, **circuit breaker**, **idempotent tools**.\
+\
+```text\
+JobRunnable\
+  \uc0\u8594  Agent.generateAnswer()\
+       \uc0\u8594  tools (stats, leaderboard)     [timeout + retry + idempotency]\
+       \uc0\u8594  retrieval (local, usually no HTTP)\
+       \uc0\u8594  Mock LLM HTTP                  [timeout + retry + circuit breaker]\
+            OPEN  \uc0\u8594  fallback (canned / stats-only)\
+            CLOSED \uc0\u8594  call LLM\
+```\
+\
+Do **not** wrap the whole `generateAnswer()` in one giant retry. Retry **one call**; the agent loop stays in control.\
+\
+---\
+\
+## 1. Timeout every LLM and tool call\
+\
+Treat each outbound HTTP as: **connect timeout + read timeout** (and optionally a **deadline** for the whole agent run).\
+\
+Typical assignment values (tune to mock-llm config):\
+\
+| Call | Read timeout | Why |\
+|------|----------------|-----|\
+| Mock LLM | 2\'965 s | Spec says multi-second generation; still cap so a stuck mock doesn\'92t hold a pool thread forever |\
+| Stats / leaderboard | 500 ms\'962 s | Should be fast vs LLM |\
+\
+**Java:** `HttpURLConnection.setConnectTimeout` / `setReadTimeout`, or `HttpClient` with `Duration`. On timeout, throw a **timeout exception** so retry/breaker can classify it.\
+\
+**Layering:** wrap `MockLlmClient.chat(...)` and `StatsTool.fetch(...)`, not `JobStatusAPI.doPost`.\
+\
+Optional: **job-level deadline** (e.g. 30 s) so the worker stops looping tools+LLM even if each call has its own timeout.\
+\
+---\
+\
+## 2. Retry + backoff (500s) and Retry-After (429)\
+\
+**Retry only transients:**\
+\
+| HTTP | Retry? |\
+|------|--------|\
+| 500 / 502 / 503 | Yes (exponential backoff) |\
+| timeout / connection reset | Yes (same as 5xx) |\
+| **429** | Yes, but wait **`Retry-After`** (seconds or HTTP-date), not your own jitter-only backoff |\
+| 400 / 401 / 404 | **No** \'97 will not get better |\
+| 2xx | Stop |\
+\
+Pattern:\
+\
+```text\
+attempt = 1..N   (N = 2 or 3 is enough)\
+  call\
+  if success \uc0\u8594  return\
+  if 429 \uc0\u8594  sleep(parse Retry-After, fallback e.g. 1s)\
+  if 5xx/timeout \uc0\u8594  sleep(base * 2^(attempt-1) + jitter)   e.g. 200ms, 400ms, 800ms\
+  else \uc0\u8594  fail\
+```\
+\
+**Cap sleep** (e.g. 2\'965 s) so one job doesn\'92t occupy a worker for a minute.\
+\
+**Don\'92t retry `submitJob` / the whole agent run** from the servlet \'97 you already 503 when the **pool** is full; that\'92s a different failure.\
+\
+If you use a library (`failsafe`, `resilience4j`), one `RetryPolicy` per client is cleaner than hand-rolled loops; a small loop is fine for grading if you comment the policy.\
+\
+---\
+\
+## 3. Circuit breaker **around the LLM only**\
+\
+Week 8 wants: when the mock is **consistently** failing, **stop hammering it** and **fall back**.\
+\
+Keep **one breaker per JVM** (shared by all workers), not per job \'97 otherwise 10 jobs each retry 3 times and never \'93trip.\'94\
+\
+Simple states:\
+\
+| State | Behavior |\
+|--------|----------|\
+| **CLOSED** | Call LLM as usual |\
+| **OPEN** | Skip LLM; use fallback immediately |\
+| **HALF_OPEN** | After `openTimeout` (e.g. 10\'9630 s), allow **one** probe call; success \uc0\u8594  CLOSED, fail \u8594  OPEN |\
+\
+Trip rule example: **5 failures in a rolling window** (or consecutive failures) \uc0\u8594  OPEN.\
+\
+**Fallback options** (pick one and document it):\
+\
+- **Stats only, no narrative** \'97 compose from tool JSON (`"You skied 14,000 vertical feet..."` without LLM). Matches the spec and still useful.\
+- **Canned string** \'97 `"Concierge is temporarily unavailable; here's your stats: ..."`\
+- **Cached last good recap** for that skier (bonus; more moving parts)\
+\
+**Important:** fallback should still produce a **string answer** so `JobRunnable` can `setSucceeded(answer)` (degraded but done). Use `setFailed` only if **tools also fail** and you have nothing to say.\
+\
+Do **not** put the breaker on SkiTrak tools unless the spec asks \'97 it says **around the LLM call**. Tools can still retry independently.\
+\
+```text\
+if (llmBreaker.allowRequest()) \{\
+  try \{\
+    narrative = llmClient.chat(prompt);  // timeouts + retries inside\
+    llmBreaker.recordSuccess();\
+  \} catch (...) \{\
+    llmBreaker.recordFailure();\
+    narrative = fallbackFromStats(toolData);\
+  \}\
+\} else \{\
+  narrative = fallbackFromStats(toolData);\
+\}\
+```\
+\
+---\
+\
+## 4. Idempotent tool calls\
+\
+Retries must **not double-count or double-write**.\
+\
+For this assignment, SkiTrak **reads** (stats, leaderboard) are naturally idempotent **if** they are GET/query-only. Still:\
+\
+- **Same inputs \uc0\u8594  same request**; no incrementing counters in your tool wrapper.\
+- If a tool **writes** (log a \'93concierge asked\'94, increment \'93queries\'94), send an **`Idempotency-Key`** (e.g. `jobId + toolName + step`) so the server ignores duplicates.\
+- Agent loop: **don\'92t** \'93call stats again because LLM asked twice\'94 unless you **cache by key** for this job:\
+\
+```text\
+Map<String, String> toolCache  // key = tool + args\
+```\
+\
+First call hits HTTP; second identical call in the same run returns cache. That also helps if you retry the LLM step but already fetched stats.\
+\
+**Don\'92t** retry a non-idempotent POST without a key.\
+\
+---\
+\
+## 5. How this sits on **your** classes\
+\
+| Put resilience here | Don\'92t put it here |\
+|---------------------|-------------------|\
+| `MockLlmClient` \'97 timeout, retry, 429 | `JobStatusAPI` |\
+| `LlmCircuitBreaker` \'97 shared, OPEN \uc0\u8594  skip LLM | `JobStore` / queue-full 503 (that\'92s backpressure, already done) |\
+| `StatsTool` / `LeaderboardTool` \'97 timeout, retry, cache | Retrying the entire `JobRunnable` blindly |\
+| `Agent` \'97 on LLM fail or breaker OPEN, compose fallback | |\
+\
+`JobRunnable` can stay:\
+\
+```text\
+setRunning \uc0\u8594  generateAnswer \u8594  setSucceeded / setFailed\
+```\
+\
+If fallback works, `generateAnswer` **returns a string** (maybe prefix `"DEGRADED: "` for the write-up). Only throw if you truly have no answer.\
+\
+---\
+\
+## 6. Failure classification (write this in README)\
+\
+| Failure | Client sees |\
+|---------|-------------|\
+| Bad POST body | 400 (you have this) |\
+| Thread pool reject | 503, no job (you have this) |\
+| LLM 5xx then recovers | Job **SUCCEEDED**, full narrative (retries hid it) |\
+| LLM down, breaker OPEN | Job **SUCCEEDED**, stats-only / canned |\
+| Tool timeout after retries | Job **FAILED** or SUCCEEDED with partial text \'97 pick one |\
+| Timeout of whole agent | FAILED with timeout message |\
+\
+Graders care that **degraded model \uc0\u8800  blocked HTTP thread** and **\u8800  infinite retries**.\
+\
+---\
+\
+## 7. Suggested tiny class list (member 2 + you)\
+\
+```text\
+llm/MockLlmClient.java          // HTTP + timeout + retry/429\
+llm/CircuitBreaker.java         // CLOSED/OPEN/HALF_OPEN\
+concierge/FallbackAnswer.java   // stats \uc0\u8594  canned narrative\
+tools/HttpToolClient.java       // timeout + retry\
+tools/IdempotentCache.java      // per-job tool results\
+```\
+\
+You can collapse retry into one `ResilientHttp.execute(request)` used by both LLM and tools, then **only LLM** goes through the breaker.\
+\
+---\
+\
+## 8. Pitfalls\
+\
+1. **Retrying through an OPEN breaker** \'97 retries should happen **inside** a single \'93attempt\'94 while CLOSED; if OPEN, skip to fallback (no 3\'d7 sleep).\
+2. **Retrying 429 with exponential backoff only** \'97 must honor **`Retry-After`**.\
+3. **Circuit breaker per request** \'97 must be **shared** (static or injected singleton from `init()`).\
+4. **Fallback that still calls LLM** \'97 defeats the breaker.\
+5. **Swallowing errors in `JobRunnable`** \'97 `e.getMessage()` can be null; use a default `"agent failed"`.\
+6. **Queue 503 vs LLM fallback** \'97 different layers; don\'92t mix them.\
+\
+---\
+\
+**Bottom line:** keep async as you have it; add **per-call timeout + retry** on HTTP; **one LLM circuit breaker** with **stats-only fallback** so jobs still complete; make tools **read + cache by (job, tool, args)** so retries don\'92t double-count.\
+\
+If you want a next step, we can sketch method signatures for `CircuitBreaker` + `MockLlmClient` to match `Agent.generateAnswer` without touching the servlet.\
+\
+## User\
+\
+it is quite different with database part(timeout ; retry and cricuitbreaker)? tell me the work flow\
+\
+## Assistant\
+\
+The **three primitives are the same** (timeout, retry, circuit breaker). What changes is **what you wrap**, **what a \'93transient failure\'94 looks like**, and **what you do when the breaker opens**. Database work protects **connections + data integrity**. This assignment protects **worker threads + the mock LLM**, and still tries to **return a skier-facing answer**.\
+\
+---\
+\
+## Same pattern, different dependency\
+\
+```text\
+Caller          Dependency              Failure mode              Fallback\
+------          ----------              ------------              --------\
+Servlet/DAO     Database (JDBC/pool)    slow query, down, deadlock  cache / 503 / stale read\
+Agent worker    Mock LLM (HTTP)         slow gen, 500, 429          stats-only / canned text\
+Agent worker    SkiTrak tools (HTTP)    slow API, 500               retry; maybe skip that tool\
+```\
+\
+| | **Database (typical Week 8)** | **LLM / concierge** |\
+|--|-------------------------------|---------------------|\
+| Unit of work | Query / transaction | One HTTP call (`chat` or `GET stats`) |\
+| Timeout | Query + checkout from pool | Connect + **read** (generation can be seconds) |\
+| Retry | Deadlock, connection reset \'97 **not** every SQLException | **5xx**, timeout \'97 **not** 4xx except **429** |\
+| Extra | Connection pool, rollback | **`Retry-After`** on 429 |\
+| Circuit OPEN | Fail fast, don\'92t pile up JDBC | **Skip LLM**, still answer from tools |\
+| Idempotency | Retry INSERT can **double-write** \uc0\u8594  keys/upsert | Tool retry must not **double-count** |\
+| Success for the user | Rows committed or error | Job **SUCCEEDED** with full **or degraded** narrative |\
+\
+So: **not a different algorithm** \'97 same loop \'97 but **OPEN does not mean \'93fail the HTTP POST.\'94** POST already returned 202. The worker either writes a **fallback answer** or `FAILED` on the job.\
+\
+---\
+\
+## Workflow (your stack)\
+\
+```text\
+Client\
+  POST /concierge  \uc0\u9472 \u9472 \u9658  JobStatusAPI \u9472 \u9472 \u9658  submitJob \u9472 \u9472 \u9658  202 + jobId\
+                                              \uc0\u9474 \
+                                              \uc0\u9660 \
+                                    JobRunnable (pool thread)\
+                                              \uc0\u9474 \
+                         \uc0\u9484 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9524 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9488 \
+                         \uc0\u9474   Agent.generateAnswer()                 \u9474 \
+                         \uc0\u9474                                          \u9474 \
+                         \uc0\u9474   1. Tools (timeout + retry)             \u9474 \
+                         \uc0\u9474      stats, leaderboard                  \u9474 \
+                         \uc0\u9474                                          \u9474 \
+                         \uc0\u9474   2. LLM (timeout + retry + BREAKER)     \u9474 \
+                         \uc0\u9474      CLOSED  \u8594  call mock LLM             \u9474 \
+                         \uc0\u9474      OPEN    \u8594  skip LLM \u8594  Fallback       \u9474 \
+                         \uc0\u9474      5xx/timeout \u8594  retry then maybe OPEN \u9474 \
+                         \uc0\u9474                                          \u9474 \
+                         \uc0\u9474   3. Compose answer                      \u9474 \
+                         \uc0\u9492 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9516 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9496 \
+                                              \uc0\u9660 \
+                                    JobRecord SUCCEEDED / FAILED\
+  GET /jobs/\{id\}  \uc0\u9668 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \u9472 \
+```\
+\
+**Servlet / DB-style \'93request thread timeout\'94 is already solved** by async: the client is not waiting on the LLM. Resilience here is so **pool threads** don\'92t sit forever and the **mock** isn\'92t hammered when it\'92s dying.\
+\
+---\
+\
+## 1. Timeout \'97 same idea as a query timeout\
+\
+**DB:** `statement.setQueryTimeout(2)` so one slow query doesn\'92t hold a connection forever.\
+\
+**LLM/tools:** each HTTP call has connect + read timeout. If the mock hangs, throw `TimeoutException` after e.g. 3s.\
+\
+Difference: LLM **read timeout is longer** than a typical SQL timeout (seconds of generation vs tens of ms). Tools stay **short**, like a DB read.\
+\
+You still timeout **the call**, not the original POST.\
+\
+---\
+\
+## 2. Retry \'97 same idea, different status codes\
+\
+**DB (typical):**\
+\
+```text\
+try query\
+  deadlock / "connection reset" \uc0\u8594  backoff \u8594  retry\
+  constraint violation / bad SQL \uc0\u8594  do not retry\
+```\
+\
+**LLM:**\
+\
+```text\
+try HTTP\
+  500 / timeout     \uc0\u8594  exponential backoff \u8594  retry (2\'963 times)\
+  429               \uc0\u8594  sleep(Retry-After) \u8594  retry     // APIs; DBs usually don\'92t do this\
+  400 / 404         \uc0\u8594  do not retry\
+```\
+\
+**Tools:** same as LLM for 5xx, but **cache result per job** so a retry doesn\'92t look like two writes (DB analogue: **idempotent retry** / unique key).\
+\
+Difference: you **retry the HTTP call**, not the whole `submitJob` and not the whole agent unless you carefully cache tool results.\
+\
+---\
+\
+## 3. Circuit breaker \'97 same states, different OPEN behavior\
+\
+Classic DB breaker:\
+\
+```text\
+CLOSED  \uc0\u8594  queries go to DB\
+failures pile up \uc0\u8594  OPEN\
+OPEN    \uc0\u8594  fail fast (don\'92t wait 30s on a dead DB)\
+          maybe return cached row or HTTP 503 to the *same* request\
+HALF_OPEN \uc0\u8594  one probe query\
+```\
+\
+LLM breaker (this assignment):\
+\
+```text\
+CLOSED  \uc0\u8594  Agent calls mock LLM\
+failures (timeouts/5xx after retries) \uc0\u8594  OPEN\
+OPEN    \uc0\u8594  do not call LLM\
+          Fallback.compose(stats, leaderboard)  \uc0\u8594  still a string\
+          JobRunnable.setSucceeded(degradedAnswer)\
+HALF_OPEN \uc0\u8594  one probe chat; success \u8594  CLOSED\
+```\
+\
+That\'92s the **big product difference**:\
+\
+- **DB OPEN:** the **incoming request** often **fails** (or stale cache).\
+- **LLM OPEN:** the **job still completes**; narrative is worse (\'93stats only\'94). Client **GET** still gets `SUCCEEDED`.\
+\
+Queue-full **503** you already built is closer to **DB pool exhausted** (can\'92t even start work). Circuit OPEN is **dependency sick after work started**.\
+\
+---\
+\
+## 4. End-to-end example\
+\
+**Healthy mock**\
+\
+```text\
+Worker \uc0\u8594  tools OK \u8594  breaker CLOSED \u8594  LLM 200 \u8594  full answer \u8594  SUCCEEDED\
+```\
+\
+**Flaky mock (DB analogue: one deadlock)**\
+\
+```text\
+Worker \uc0\u8594  tools OK \u8594  LLM 500 \u8594  retry 200ms \u8594  LLM 200 \u8594  SUCCEEDED\
+breaker stays CLOSED\
+```\
+\
+**Dead mock (DB analogue: DB down, breaker trips)**\
+\
+```text\
+Job 1\'965: LLM timeout \'d7 retries \uc0\u8594  recordFailure \u8594  OPEN\
+Job 6:   allowRequest? no \uc0\u8594  Fallback (stats only) \u8594  SUCCEEDED  // no LLM call\
+~15s later HALF_OPEN \uc0\u8594  one probe\
+```\
+\
+**Rate limited (more API than DB)**\
+\
+```text\
+LLM 429 Retry-After: 2 \uc0\u8594  sleep 2s \u8594  retry once \u8594  200\
+```\
+\
+---\
+\
+## 5. Where `Fallback` and `CircuitBreaker` sit\
+\
+```text\
+Agent.generateAnswer():\
+  toolData = tools.fetch()                    // timeout + retry; no LLM breaker\
+\
+  if (!circuitBreaker.allowRequest()) \{\
+      return Fallback.from(toolData);         // OPEN\
+  \}\
+  try \{\
+      text = llmClient.chat(prompt);          // timeout + retry inside\
+      circuitBreaker.recordSuccess();\
+      return text;\
+  \} catch (LlmFailedException e) \{\
+      circuitBreaker.recordFailure();\
+      return Fallback.from(toolData);         // after retries exhausted\
+  \}\
+```\
+\
+`Fallback` is **not** a fourth primitive like timeout; it is **what OPEN (and exhausted retries) return** \'97 the analogue of \'93read from cache if DB is down.\'94\
+\
+---\
+\
+## One-sentence distinction\
+\
+**Database resilience:** don\'92t pile on a sick DB; fail or serve cache on the **same request**.  \
+**Agent resilience:** don\'92t pile on a sick **LLM**; the **job already exists** \'97 finish it with **tools-only text** when the breaker is OPEN.\
+\
+Timeouts and retries are the same workflow as DB: **bound wait \uc0\u8594  retry transients \u8594  if still bad, trip breaker**. Only **429 + Fallback-as-success** are extra for this Part B.\
+\
+## User\
+\
+what does 429 mean?\
+\
+## Assistant\
+\
+**429** is HTTP **Too Many Requests**: the server (here, the mock LLM) is **rate-limiting** you. The call is not \'93broken\'94 like a 500; you sent **too many requests in a short window**.\
+\
+Typical response:\
+\
+```http\
+HTTP/1.1 429 Too Many Requests\
+Retry-After: 2\
+```\
+\
+**`Retry-After: 2`** means wait **2 seconds** (or a date), then retry. That is why the spec says: retry 500s with exponential backoff, but **honor Retry-After on 429s** instead of guessing.\
+\
+| Code | Meaning | Your retry |\
+|------|---------|------------|\
+| **429** | Rate limit / quota | Wait `Retry-After`, then retry |\
+| **500** | Server error | Exponential backoff, then retry |\
+| **400** | Bad request | Do not retry |\
+\
+So 429 is **backpressure from the model API**, not a bug in your JSON. Treat it as **transient**, but **sleep the amount they asked**, not only `200ms, 400ms, 800ms`. If the header is missing, use a small default sleep (e.g. 1s) and then retry once or twice.\
+\
+## User\
+\
+retry-after?\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/resilience/RetryPolicy.java"\}\
+```\
+\
+## Assistant\
+\
+**`Retry-After`** is an HTTP **response header**. On **429** (and sometimes 503), the server tells you **how long to wait before sending the next request**.\
+\
+```http\
+HTTP/1.1 429 Too Many Requests\
+Retry-After: 2\
+```\
+\
+That **`2`** is usually **seconds** (not milliseconds): wait **2 seconds**, then retry.\
+\
+It can also be an HTTP date (`Retry-After: Wed, 21 Oct 2026 07:28:00 GMT`). For the mock LLM, expect a **number of seconds**.\
+\
+---\
+\
+## Why it exists\
+\
+Your `retryDelayMs` / exponential backoff is **your guess**. Rate limiters already know the window. If you retry in 200ms while they said wait 2s, you get **another 429** and waste attempts.\
+\
+Spec: **5xx \uc0\u8594  your backoff; 429 \u8594  their `Retry-After`.**\
+\
+---\
+\
+## How it fits your `RetryPolicy`\
+\
+You already:\
+\
+- `shouldRetry` \uc0\u8594  **true** for 429 (if `retryCount < maxRetries`)\
+- stub `getRetryDelayMs` for 429\
+\
+Fill **sleep duration** like this:\
+\
+```text\
+getRetryDelayMs(statusCode, hasRetryCount, retryAfterHeader?):\
+\
+  if 429:\
+      if Retry-After is an integer N  \uc0\u8594   return N * 1000   // seconds \u8594  ms\
+      if missing / unparsable         \uc0\u8594   return retryDelayMs (or 1000ms default)\
+  if 5xx:\
+      return retryDelayMs * 2^hasRetryCount   // exponential; optional + jitter\
+```\
+\
+`RetryPolicy` does **not** see HTTP by itself. The **LLM client** must pass the header in, e.g.:\
+\
+```text\
+delay = policy.getRetryDelayMs(429, attempt, response.getHeader("Retry-After"))\
+Thread.sleep(delay)\
+```\
+\
+Without the header argument, you cannot implement 429 correctly\'97only a generic delay.\
+\
+---\
+\
+## Parse rules (assignment-sized)\
+\
+| Header value | Sleep |\
+|--------------|--------|\
+| `"2"` | 2000 ms |\
+| `"0"` | 0 or a small minimum (e.g. 100 ms) so you don\'92t busy-loop |\
+| missing | fallback, e.g. `retryDelayMs` |\
+| garbage | same fallback |\
+| HTTP-date | optional; mock likely uses **integer seconds** |\
+\
+Cap the wait (e.g. **max 10\'9630 s**) so a huge `Retry-After` doesn\'92t pin a worker forever.\
+\
+---\
+\
+## Tiny timeline\
+\
+```text\
+LLM 429, Retry-After: 2\
+  shouldRetry? yes\
+  sleep 2000ms          \uc0\u8592  header, not 200ms * 2^n\
+  retry request\
+  200 \uc0\u8594  done\
+```\
+\
+```text\
+LLM 500\
+  shouldRetry? yes\
+  sleep retryDelayMs, then 2\'d7, then 4\'d7\
+  retry\
+```\
+\
+**Short version:** `Retry-After` = **server-chosen wait** on 429; convert **seconds \uc0\u8594  ms**, then `sleep` before the next attempt. Your exponential `retryDelayMs` is for **5xx**, not a replacement for that header.\
+\
+## User\
+\
+for fallback, means if llm cannot use, it will give solid existed info?\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/resilience/CircuitBreaker.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/resilience/Fallback.java"\}\
+```\
+\
+## Assistant\
+\
+Yes. **Fallback** means: the LLM is unavailable (timeouts, 5xx after retries, or circuit **OPEN**), so you **do not invent a model narrative**. You still return an answer built from **data you already have**\'97SkiTrak tools and/or a **fixed canned string**.\
+\
+The spec allows any of:\
+\
+1. **Stats only, no narrative** \'97 compose from Assignment 3 APIs you already called (vertical feet, run count, favorite lift, leaderboard vs Sam).  \
+2. **Canned / synthetic** \'97 a short hardcoded line, optionally plus those numbers.  \
+3. **Cached** \'97 last good concierge answer for that skier (optional).\
+\
+\'93Solid existed info\'94 \uc0\u8776  **(1)** (and maybe **(3)**). That is the best fit for SkiTrak: the skier still gets **facts**, not a fake LLM story.\
+\
+---\
+\
+## When it runs\
+\
+```text\
+tools already fetched  \uc0\u8594   stats, leaderboard, maybe corpus snippets\
+         \uc0\u9474 \
+         \uc0\u9500 \u9472  LLM OK     \u8594   fancy answer (model + those facts)\
+         \uc0\u9474 \
+         \uc0\u9492 \u9472  LLM unusable (breaker OPEN / retries exhausted)\
+                   \uc0\u8594   Fallback.from(stats, \'85)\
+                   \uc0\u8594   JobRecord SUCCEEDED with that text\
+```\
+\
+You **skip** the mock LLM; you **do not** skip the whole job if tools succeeded.\
+\
+Example fallback text:\
+\
+```text\
+Concierge narrative is unavailable. From your stats today:\
+14,000 vertical feet, 22 runs; most-used lift: Summit Express.\
+Sam is ahead on the leaderboard \'97 try a high-throughput lift next.\
+```\
+\
+That is **deterministic** from JSON you already stored in this run\'97not a new model call.\
+\
+---\
+\
+## What it is not\
+\
+| Fallback | Not fallback |\
+|----------|----------------|\
+| Use **existing** tool/corpus/canned text | Call LLM again |\
+| Job can still **SUCCEEDED** | Pretend the model answered |\
+| Circuit **OPEN** \uc0\u8594  this path | Invent ski advice with no data |\
+\
+If **tools also fail**, you have no \'93existed info.\'94 Then either a **generic canned** message or `setFailed`\'97pick one and document it.\
+\
+---\
+\
+## Tiny `Fallback` shape\
+\
+Something like:\
+\
+```text\
+String from(String statsSummary, String leaderboardSummary)\
+// or from(ToolResults r)\
+```\
+\
+`Agent` calls this when `!circuitBreaker.allowRequest()` or after LLM retries fail. `Fallback` itself should **not** call the LLM.\
+\
+**Short answer:** yes\'97when the LLM cannot be used, fallback returns **stable, already-fetched (or canned) info**, usually **stats-only**, so the skier still gets a useful reply.\
+\
+## User\
+\
+retry after \uc0\u65292  is necessary to have a cap value?\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/resilience/RetryPolicy.java"\}\
+```\
+\
+## Assistant\
+\
+The HTTP spec does **not** require a cap. **`Retry-After` is the server\'92s wait time**; a huge value is still \'93valid.\'94\
+\
+For **your** service, a cap is **a good idea, not a protocol rule**. You already do it for 429:\
+\
+```40:40:src/main/java/resilience/RetryPolicy.java\
+                return Math.min(delay, maxDelayMs);\
+```\
+\
+## Why cap it here\
+\
+Each sleep runs on a **pool worker**. If the mock (or a bug) sends `Retry-After: 3600`, that thread sits for an hour: fewer workers, jobs stuck in `RUNNING`, possible overlap with your **LLM timeout** and **job deadline**.\
+\
+A cap means: **honor Retry-After when it\'92s reasonable; never sleep longer than you allow one job to block.**\
+\
+Typical assignment values: `maxDelayMs` = **5\'9630 seconds** (must be **\uc0\u8805 ** a normal mock `Retry-After`, or you retry too soon and get more 429s).\
+\
+## When you can skip a cap\
+\
+- Tiny mock, header always `1`\'96`2`\
+- `maxRetries` is 1\'962 and you accept worst-case `retries \'d7 Retry-After`\
+\
+Even then, a cap is cheap insurance for the write-up (\'93we bound wait so workers aren\'92t pinned\'94).\
+\
+## If the header is **larger** than the cap\
+\
+You still **retry**, just **sooner** than the server asked. You might get **another 429**. That\'92s OK: `shouldRetry` + `maxRetries` will stop, then **fallback** / fail. Alternative: if `Retry-After > maxDelayMs`, **don\'92t retry**\'97go straight to fallback (stricter; also valid).\
+\
+## Cap 5xx too\
+\
+Your exponential branch is **uncapped**:\
+\
+```45:46:src/main/java/resilience/RetryPolicy.java\
+        long delay = (long) (retryDelayMs * Math.pow(2, hasRetryCount));\
+        return delay;\
+```\
+\
+Same worker-blocking issue (`retryDelayMs * 2^n`). Use `Math.min(delay, maxDelayMs)` there as well so **one** `maxDelayMs` bounds **both** 429 and 5xx.\
+\
+**Short answer:** not required by HTTP; **yes, keep a cap** in this agent so one 429 cannot freeze a worker. You already capped 429\'97apply the same limit to 5xx backoff.\
+\
+## User\
+\
+should i write destory in @src/main/java/async/JobStatusAPI.java ?\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/JobStatusAPI.java"\}\
+```\
+\
+### Tool Read File V2\
+\
+```\
+\{"path":"/Users/danieltu/Developer/agent/src/main/java/async/AsyncJobProcess.java"\}\
+```\
+\
+## Assistant\
+\
+Yes \'97 **worth adding**, as the pair of `init()`. Not required for POST/GET grading, but you create a **`ThreadPoolExecutor` in `init()`**, so you should stop it when the servlet unloads.\
+\
+The servlet method is **`destroy()`** (not `destory`).\
+\
+## Why\
+\
+`init()` starts the pool (non-daemon threads by default). On undeploy / Jetty stop / tests, **without `destroy()`** those threads can keep the JVM alive or leak.\
+\
+You already have `AsyncJobProcess.shutdown()` \uc0\u8594  `workerpool.shutdown()`. **`destroy()` is the place that calls it.**\
+\
+```text\
+init()     \uc0\u8594  new JobStore + new AsyncJobProcess (starts pool)\
+destroy()  \uc0\u8594  jobProcessor.shutdown()  (+ optional awaitTermination)\
+```\
+\
+## What to put there\
+\
+```text\
+@Override\
+public void destroy() \{\
+    if (jobProcessor != null) \{\
+        jobProcessor.shutdown();   // no new tasks\
+        // optional: jobProcessor.awaitTermination(5, SECONDS)\
+        // optional: if still running, shutdownNow()\
+    \}\
+    super.destroy();\
+\}\
+```\
+\
+Keep **`shutdown()`** (drain queue) for a homework server; **`shutdownNow()`** only if you need a hard stop (interrupts workers, including `Thread.sleep` in retry).\
+\
+If you add `awaitTermination`, put it on `AsyncJobProcess` (you don\'92t have it yet) so the servlet stays thin.\
+\
+## When you can skip it\
+\
+- Process is killed with the whole JVM every time (some local demos).\
+- Graders never undeploy the servlet.\
+\
+Still a few lines and shows you understand servlet lifecycle vs the worker pool.\
+\
+**Short answer:** add **`destroy()`** and call **`jobProcessor.shutdown()`**. Optional for points; **correct** because `init()` owns the pool.}
