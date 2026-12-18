@@ -4,10 +4,62 @@ This is the A3 final version of SkiTrak, used as the starting point for A4 (Part
 
 ## Architecture
 
-![A3 architecture](docs/A3_architecture.png)
+![A4 architecture](docs/A4_architecture.png)
 
-- English diagram: [docs/A3_architecture.png](docs/A3_architecture.png) (source: `docs/A3_architecture.svg`)
-- Chinese diagram and write-up: [docs/A3_architecture_zh.png](docs/A3_architecture_zh.png), [docs/A3_architecture_zh.md](docs/A3_architecture_zh.md)
+Source: [`docs/A4_architecture.svg`](docs/A4_architecture.svg).
+
+How to read the diagram:
+- Green boxes are carried over from A3 unchanged; coral boxes are new in A4.
+- Solid grey arrows are the swipe flow.
+- Dashed grey arrows are the live leaderboard push, which never touches the database.
+- The blue line is database reads.
+- The dashed orange line is the SSH tunnel to the concierge, which bypasses the ALB.
+
+**Machines.** Eight EC2 instances plus RDS: six ingest servers behind the ALB, one RabbitMQ broker, and one consumer. A3 used four ingest servers; ingest-5 and ingest-6 are new in A4. All six run the same `server-v3` WAR. ingest-6 also runs the concierge agent and the Mock LLM.
+
+**Swipe write path (A3, unchanged).**
+1. `client-v3` posts swipes to the ALB (target group `skitrak-ingest`, sticky `lb_cookie`, health check `/ski-servlet/health`). The ALB spreads them round-robin across the six ingest servers.
+2. The ingest server publishes each swipe as a persistent message to `skitrak.exchange`, which routes it to one of the queues `resort.1` … `resort.10`. The server returns 201 only after the broker confirms.
+3. The consumer reads the resort queues, updates the in-memory leaderboard, and hands the row to `DbWriter`. `DbWriter` writes batches of up to 500 rows every 500 ms on 4 writer threads:
+   - **Batch insert:** each batch goes to PostgreSQL as one JDBC batch (`reWriteBatchedInserts=true`), not row by row.
+   - **Idempotency:** `INSERT … ON CONFLICT (event_id) DO NOTHING`, so a message RabbitMQ delivers twice never becomes a duplicate row.
+   - **One transaction per batch:** the whole batch commits together.
+4. The consumer acks a message only after its batch commits. Poison messages (events that fail parsing or validation) go to `skitrak.dlq`, and rows the database rejects go to `skitrak.db.dlq`.
+
+**Live leaderboard (A3, unchanged; dashed grey in the diagram).** This path does not touch the database:
+1. The consumer computes each resort's leaderboard in memory from the swipes it consumes.
+2. Every 100 ms it publishes the boards that changed to `leaderboard.fanout`. These messages are non-persistent: a lost one is replaced 100 ms later.
+3. Each ingest server has its own queue on that exchange, because a client's WebSocket lives on only one of them.
+4. Each ingest server pushes the update to its own WebSocket subscribers (`WS /leaderboard/{resortID}`), back through the ALB to the client.
+
+Because it skips the database, the live leaderboard stays current even when database writes fall behind. The `leaderboard` query in `GET /metrics` is a different thing: it reads `lift_rides` and shows only committed rows.
+
+**Read path.** Every ingest server serves `GET /skiers/{id}/stats` and `GET /metrics` straight from RDS, through its own HikariCP pool of 10 connections. `lift_rides` has three secondary indexes from A3:
+- `idx_rides_skier (skier_id)`: a skier's own stats.
+- `idx_rides_resort_day_skier (resort_id, day_id, skier_id) INCLUDE (vertical)`: the resort/day leaderboard query, as an index-only scan.
+- `idx_rides_event_ts (event_ts) INCLUDE (skier_id)`: unique skiers in a time window.
+
+**A4 Part A: summary tables.** The trigger `trg_lift_rides_totals` (`AFTER INSERT ON lift_rides … FOR EACH STATEMENT`) calls `lift_rides_update_totals()`. That function groups the rows the statement actually inserted (`new_rows`) and adds them to two summary tables. It runs inside the consumer's insert transaction, so the totals commit together with the rows. Duplicates skipped by `ON CONFLICT` are not in `new_rows`, so they are never counted twice.
+
+| A4 addition | Query it serves |
+|---|---|
+| `swipes_per_minute` | Analytics 1: swipes per minute |
+| `skier_totals` + `idx_skier_totals_vertical (vertical DESC, skier_id)` | Analytics 2: top skiers by vertical. The index scan stops after N rows. |
+
+These two queries read the small tables instead of scanning `lift_rides`. The other queries are unchanged from A3.
+
+**A4 Part B: concierge on ingest-6.** ingest-6 runs three processes:
+- `server-v3` on `:8080`, the same ALB target as on the other five servers.
+- `concierge.war` on `:8082`, in its own Tomcat base, listening on loopback only.
+- The Mock LLM (Flask) on `:9000`, also loopback only.
+
+The concierge calls the local `server-v3` for stats and metrics (`SKITRAK_BASE_URL=http://127.0.0.1:8080/ski-servlet`), so those reads reach RDS from ingest-6 and do not go through the ALB. It calls the Mock LLM at `POST /v1/chat/completions`.
+
+The concierge port is not behind the ALB. Load tests (JMeter, `concierge_load.py`) reach it through an SSH tunnel: `ssh -L 18082:127.0.0.1:8082`. See [concierge-service/README.md](concierge-service/README.md) for the job API, timeouts, circuit breakers and fallbacks, and [load-tests/concierge/README.md](load-tests/concierge/README.md) for the test setup.
+
+The A3 diagrams are kept for comparison:
+- English: [docs/A3_architecture.png](docs/A3_architecture.png) (source: `docs/A3_architecture.svg`)
+- Chinese, with a write-up: [docs/A3_architecture_zh.png](docs/A3_architecture_zh.png), [docs/A3_architecture_zh.md](docs/A3_architecture_zh.md)
 
 ## What's here
 

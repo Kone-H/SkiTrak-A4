@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-35 0 1310 1310" width="1310" height="1310" font-family="-apple-system, 'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#73726c"/>
+    </marker>
+    <marker id="arrO" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#D85A30"/>
+    </marker>
+    <marker id="arrT" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1D7FA8"/>
+    </marker>
+    <style>
+      .t  { font-size: 21px; font-weight: 600; text-anchor: middle; }
+      .s  { font-size: 14.5px; text-anchor: middle; }
+      .l  { font-size: 13.5px; fill: #5F5E5A; }
+      .g  { fill: #E1F5EE; stroke: #0F6E56; stroke-width: 1.2; }
+      .gt { fill: #085041; }
+      .c  { fill: #FAECE7; stroke: #993C1D; stroke-width: 1.2; }
+      .ct { fill: #712B13; }
+      .n  { fill: #F1EFE8; stroke: #8A8984; stroke-width: 1.2; }
+      .nt { fill: #444441; }
+      .ln { stroke: #73726c; stroke-width: 1.8; fill: none; }
+      .lb { stroke: #73726c; stroke-width: 1.8; fill: none; stroke-dasharray: 6 4; }
+    </style>
+  </defs>
+  <rect x="-35" width="1310" height="1310" fill="#FFFFFF"/>
+
+  <!-- Row 1: clients -->
+  <rect class="n" x="60" y="30" width="480" height="110" rx="12"/>
+  <text class="t nt" x="300" y="70">Mac: client-v3</text>
+  <text class="s nt" x="300" y="98">POST swipes · WS /leaderboard/{resortID}</text>
+  <text class="s nt" x="300" y="120">GET /skiers/{id}/stats · GET /metrics</text>
+
+  <rect class="n" x="700" y="30" width="480" height="110" rx="12"/>
+  <text class="t nt" x="940" y="70">Mac: JMeter / concierge_load.py</text>
+  <text class="s nt" x="940" y="98">ssh -L 18082 → ingest-6 127.0.0.1:8082</text>
+  <text class="s nt" x="940" y="120">/concierge/jobs · /recaps · /metrics</text>
+
+  <!-- client -> ALB -->
+  <line class="ln" x1="250" y1="140" x2="250" y2="196" marker-end="url(#arr)"/>
+  <text class="l" x="238" y="174" text-anchor="end">HTTP / WebSocket</text>
+  <line class="lb" x1="380" y1="200" x2="380" y2="144" marker-end="url(#arr)"/>
+  <text class="l" x="392" y="174">leaderboard push (WebSocket)</text>
+
+  <!-- Row 2: ALB -->
+  <rect class="g" x="60" y="200" width="480" height="90" rx="12"/>
+  <text class="t gt" x="300" y="237">ALB (target group skitrak-ingest)</text>
+  <text class="s gt" x="300" y="264">sticky lb_cookie · health /ski-servlet/health</text>
+
+  <!-- ALB -> 6 ingest -->
+  <line class="ln" x1="300" y1="290" x2="300" y2="330"/>
+  <line class="ln" x1="120" y1="330" x2="1120" y2="330"/>
+  <line class="ln" x1="120" y1="330" x2="120" y2="376" marker-end="url(#arr)"/>
+  <line class="ln" x1="320" y1="330" x2="320" y2="376" marker-end="url(#arr)"/>
+  <line class="ln" x1="520" y1="330" x2="520" y2="376" marker-end="url(#arr)"/>
+  <line class="ln" x1="720" y1="330" x2="720" y2="376" marker-end="url(#arr)"/>
+  <line class="ln" x1="920" y1="330" x2="920" y2="376" marker-end="url(#arr)"/>
+  <line class="ln" x1="1120" y1="330" x2="1120" y2="376" marker-end="url(#arr)"/>
+
+  <line class="lb" x1="390" y1="380" x2="390" y2="294" marker-end="url(#arr)"/>
+
+  <!-- SSH tunnel -->
+  <line x1="1170" y1="140" x2="1170" y2="376" stroke="#D85A30" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#arrO)"/>
+
+  <!-- Row 3: ingest -->
+  <rect class="g" x="30"  y="380" width="180" height="110" rx="12"/>
+  <text class="t gt" x="120" y="425">ingest-1</text><text class="s gt" x="120" y="452">server-v3 :8080</text><text class="s gt" x="120" y="472">Tomcat 9</text>
+  <rect class="g" x="230" y="380" width="180" height="110" rx="12"/>
+  <text class="t gt" x="320" y="425">ingest-2</text><text class="s gt" x="320" y="452">server-v3 :8080</text><text class="s gt" x="320" y="472">Tomcat 9</text>
+  <rect class="g" x="430" y="380" width="180" height="110" rx="12"/>
+  <text class="t gt" x="520" y="425">ingest-3</text><text class="s gt" x="520" y="452">server-v3 :8080</text><text class="s gt" x="520" y="472">Tomcat 9</text>
+  <rect class="g" x="630" y="380" width="180" height="110" rx="12"/>
+  <text class="t gt" x="720" y="425">ingest-4</text><text class="s gt" x="720" y="452">server-v3 :8080</text><text class="s gt" x="720" y="472">Tomcat 9</text>
+  <rect class="c" x="830" y="380" width="180" height="110" rx="12"/>
+  <text class="t ct" x="920" y="425">ingest-5</text><text class="s ct" x="920" y="452">server-v3 :8080</text><text class="s ct" x="920" y="472">Tomcat 9</text>
+  <rect class="c" x="1030" y="380" width="180" height="110" rx="12"/>
+  <text class="t ct" x="1120" y="425">ingest-6</text><text class="s ct" x="1120" y="452">server-v3 :8080</text><text class="s ct" x="1120" y="472">+ concierge</text>
+
+  <!-- ingest <-> RabbitMQ -->
+  <line class="ln" x1="290" y1="490" x2="290" y2="586" marker-end="url(#arr)"/>
+  <text class="l" x="280" y="530" text-anchor="end">every ingest publishes</text>
+  <text class="l" x="280" y="548" text-anchor="end">swipes (persistent, waits</text>
+  <text class="l" x="280" y="566" text-anchor="end">for broker confirm → 201)</text>
+  <line class="lb" x1="370" y1="586" x2="370" y2="494" marker-end="url(#arr)"/>
+  <text class="l" x="382" y="530">leaderboard fanout,</text>
+  <text class="l" x="382" y="548">pushed to clients</text>
+  <text class="l" x="382" y="566">over WebSocket</text>
+
+  <!-- Row 4: RabbitMQ -->
+  <rect class="g" x="60" y="590" width="480" height="130" rx="12"/>
+  <text class="t gt" x="300" y="626">RabbitMQ EC2</text>
+  <text class="s gt" x="300" y="654">skitrak.exchange (topic) → resort.1 … resort.10</text>
+  <text class="s gt" x="300" y="677">leaderboard.fanout → one queue per ingest server</text>
+  <text class="s gt" x="300" y="700" style="font-size:13px">DLQs: skitrak.dlq (poison messages) · skitrak.db.dlq (rows the DB rejected)</text>
+
+  <!-- RabbitMQ <-> consumer -->
+  <line class="ln" x1="260" y1="720" x2="260" y2="786" marker-end="url(#arr)"/>
+  <text class="l" x="250" y="758" text-anchor="end">consume, manual ack</text>
+  <line class="lb" x1="340" y1="786" x2="340" y2="724" marker-end="url(#arr)"/>
+  <text class="l" x="352" y="758">leaderboards (from memory, no DB)</text>
+
+  <!-- Row 5: consumer -->
+  <rect class="g" x="60" y="790" width="480" height="130" rx="12"/>
+  <text class="t gt" x="300" y="826">Consumer EC2 (consumer-v3)</text>
+  <text class="s gt" x="300" y="854">10 resort consumers · in-memory leaderboard</text>
+  <text class="s gt" x="300" y="877">DbWriter write-behind: 4 writers, 500 rows / 500 ms</text>
+  <text class="s gt" x="300" y="900">ack only after the DB commit · circuit breaker</text>
+
+  <!-- consumer -> RDS -->
+  <line class="ln" x1="300" y1="920" x2="300" y2="986" marker-end="url(#arr)"/>
+  <text class="l" x="312" y="952">batch insert, idempotency,</text>
+  <text class="l" x="312" y="970">one transaction per batch</text>
+
+  <!-- ingest read path -> RDS -->
+  <path d="M 30 470 L 12 470 L 12 1065 L 56 1065" stroke="#1D7FA8" stroke-width="1.8" fill="none" marker-end="url(#arrT)"/>
+  <text class="l" x="34" y="780" transform="rotate(-90 34 780)" text-anchor="middle" style="fill:#1D7FA8">reads from every ingest: /stats, /metrics · HikariCP pool of 10 each</text>
+
+  <!-- Row 6: RDS -->
+  <rect class="g" x="60" y="990" width="1160" height="210" rx="12"/>
+  <text class="t gt" x="640" y="1026">RDS PostgreSQL 16 (skitrak-db)</text>
+  <text class="s gt" x="330" y="1068">lift_rides + 3 secondary indexes:</text>
+  <text class="gt" x="330" y="1094" font-size="13" text-anchor="middle">idx_rides_skier (skier_id)</text>
+  <text class="gt" x="330" y="1116" font-size="13" text-anchor="middle">idx_rides_resort_day_skier (resort_id, day_id, skier_id) INCLUDE (vertical)</text>
+  <text class="gt" x="330" y="1138" font-size="13" text-anchor="middle">idx_rides_event_ts (event_ts) INCLUDE (skier_id)</text>
+  <rect class="c" x="620" y="1048" width="570" height="128" rx="8"/>
+  <text class="ct" x="645" y="1078" font-size="14.5"><tspan font-weight="600">swipes_per_minute</tspan> → Analytics 1: swipes per minute</text>
+  <text class="ct" x="645" y="1106" font-size="14.5"><tspan font-weight="600">skier_totals</tspan> + idx_skier_totals_vertical (vertical DESC)</text>
+  <text class="ct" x="645" y="1126" font-size="14.5">  → Analytics 2: top skiers by vertical</text>
+  <text class="ct" x="645" y="1158" font-size="13.5">both kept current by an AFTER INSERT statement trigger on lift_rides</text>
+
+  <!-- ingest-6 detail -->
+  <line x1="1120" y1="490" x2="1120" y2="586" stroke="#B4B2A9" stroke-width="1.5" stroke-dasharray="5 4"/>
+  <rect x="620" y="590" width="600" height="250" rx="14" fill="none" stroke="#E08A6A" stroke-width="1.5" stroke-dasharray="7 5"/>
+  <text x="645" y="622" font-size="16" fill="#444441">ingest-6: three processes on one EC2</text>
+
+  <rect class="g" x="640" y="640" width="170" height="100" rx="10"/>
+  <text class="t gt" x="725" y="680" style="font-size:19px">server-v3</text>
+  <text class="s gt" x="725" y="704">:8080 (ALB target)</text>
+  <text class="s gt" x="725" y="724">same WAR as 1–5</text>
+
+  <rect class="c" x="840" y="640" width="170" height="100" rx="10"/>
+  <text class="t ct" x="925" y="680" style="font-size:19px">concierge</text>
+  <text class="s ct" x="925" y="704">:8082, loopback only</text>
+  <text class="s ct" x="925" y="724">own Tomcat base</text>
+
+  <rect class="n" x="1040" y="640" width="170" height="100" rx="10"/>
+  <text class="t nt" x="1125" y="680" style="font-size:19px">Mock LLM</text>
+  <text class="s nt" x="1125" y="704">:9000, loopback</text>
+  <text class="s nt" x="1125" y="724">Flask</text>
+
+  <line class="ln" x1="840" y1="690" x2="814" y2="690" marker-end="url(#arr)"/>
+  <line class="ln" x1="1010" y1="690" x2="1036" y2="690" marker-end="url(#arr)"/>
+
+  <text x="645" y="772" font-size="14.5" fill="#444441"><tspan font-weight="600">concierge → server-v3:</tspan> GET /skiers/{id}/stats, /metrics</text>
+  <text x="645" y="792" font-size="14.5" fill="#444441">  via SKITRAK_BASE_URL = 127.0.0.1:8080, so these reads hit RDS from here</text>
+  <text x="645" y="818" font-size="14.5" fill="#444441"><tspan font-weight="600">concierge → Mock LLM:</tspan> POST /v1/chat/completions</text>
+
+  <!-- Legend -->
+  <rect class="g" x="20" y="1245" width="26" height="22" rx="4"/>
+  <text x="54" y="1262" font-size="15" fill="#444441">A3, unchanged</text>
+  <rect class="c" x="185" y="1245" width="26" height="22" rx="4"/>
+  <text x="219" y="1262" font-size="15" fill="#444441">A4, new</text>
+  <line x1="310" y1="1256" x2="350" y2="1256" stroke="#D85A30" stroke-width="2" stroke-dasharray="7 5"/>
+  <text x="358" y="1262" font-size="15" fill="#444441">SSH tunnel, bypasses the ALB</text>
+  <line x1="580" y1="1256" x2="620" y2="1256" stroke="#1D7FA8" stroke-width="2"/>
+  <text x="628" y="1262" font-size="15" fill="#444441">database reads</text>
+  <line x1="760" y1="1256" x2="800" y2="1256" stroke="#73726c" stroke-width="2"/>
+  <text x="808" y="1262" font-size="15" fill="#444441">swipe flow</text>
+  <line x1="910" y1="1256" x2="950" y2="1256" stroke="#73726c" stroke-width="2" stroke-dasharray="6 4"/>
+  <text x="958" y="1262" font-size="15" fill="#444441">leaderboard push, no DB</text>
+</svg>
