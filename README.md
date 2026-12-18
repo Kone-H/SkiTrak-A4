@@ -57,10 +57,6 @@ The concierge calls the local `server-v3` for stats and metrics (`SKITRAK_BASE_U
 
 The concierge port is not behind the ALB. Load tests (JMeter, `concierge_load.py`) reach it through an SSH tunnel: `ssh -L 18082:127.0.0.1:8082`. See [concierge-service/README.md](concierge-service/README.md) for the job API, timeouts, circuit breakers and fallbacks, and [load-tests/concierge/README.md](load-tests/concierge/README.md) for the test setup.
 
-The A3 diagrams are kept for comparison:
-- English: [docs/A3_architecture.png](docs/A3_architecture.png) (source: `docs/A3_architecture.svg`)
-- Chinese, with a write-up: [docs/A3_architecture_zh.png](docs/A3_architecture_zh.png), [docs/A3_architecture_zh.md](docs/A3_architecture_zh.md)
-
 ## What's here
 
 | Folder | What it is |
